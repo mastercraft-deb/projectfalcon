@@ -43,6 +43,7 @@
     const licaoConcluirBtn = document.getElementById('licao-concluir');
     const licaoConcluirTexto = document.getElementById('licao-concluir-texto');
     const licaoFecharBtn = document.getElementById('licao-fechar');
+    const licaoSairRodapeBtn = document.getElementById('licao-sair-rodape');
 
     // Se algum dos scripts de dados não carregou, avisa na tela em vez de ficar em branco
     if (!window.GaleaCursos || !window.GaleaTrilhas) {
@@ -169,13 +170,17 @@
         },
 
         async salvarConclusao(idCurso, indiceAula, totalAulas, xpGanha = XP_POR_AULA) {
+            const concluidasAntes = this.carregarProgresso(idCurso, totalAulas);
+            const jaConcluida = concluidasAntes.has(indiceAula);
+            const pctAntes = Math.min(100, Math.round((concluidasAntes.size / totalAulas) * 100));
+
             // Tenta salvar via API REST autenticada
             try {
                 const resp = await fetch('/api/progresso', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     credentials: 'include',
-                    body: JSON.stringify({ curso_id: idCurso, aula_ordem: indiceAula })
+                    body: JSON.stringify({ curso_id: idCurso, aula_ordem: indiceAula, xp_ganha: xpGanha })
                 });
 
                 // 401 = não autenticado (não é erro de rede)
@@ -205,13 +210,18 @@
                         GaleaCursos.atualizarProgresso(idCurso, novoPct);
                     }
 
+                    const atingiuMetadeAgora = pctAntes < 50 && novoPct >= 50;
+                    const finalizouCursoAgora = pctAntes < 100 && novoPct >= 100;
+
                     return {
                         sucesso: true,
                         primeiraVez: Boolean(dados.primeiraVez),
                         novoXP: dados.novo_xp !== undefined ? dados.novo_xp : this.carregarXP(),
-                        xpGanha: dados.xp_ganha || 0,
+                        xpGanha: dados.xp_ganha !== undefined ? dados.xp_ganha : (dados.primeiraVez ? xpGanha : 0),
                         totalConcluidas: concluidas.size,
                         novoPct,
+                        atingiuMetadeAgora,
+                        finalizouCursoAgora,
                         origem: 'api'
                     };
                 } else {
@@ -229,7 +239,6 @@
 
             // Fallback local se a API estiver fora do ar ou não autenticado
             const concluidas = this.carregarProgresso(idCurso, totalAulas);
-            const jaConcluida = concluidas.has(indiceAula);
 
             if (!jaConcluida) {
                 concluidas.add(indiceAula);
@@ -248,6 +257,9 @@
                     GaleaCursos.atualizarProgresso(idCurso, novoPct);
                 }
 
+                const atingiuMetadeAgora = pctAntes < 50 && novoPct >= 50;
+                const finalizouCursoAgora = pctAntes < 100 && novoPct >= 100;
+
                 return {
                     sucesso: true,
                     primeiraVez: true,
@@ -255,9 +267,24 @@
                     xpGanha,
                     totalConcluidas: concluidas.size,
                     novoPct,
+                    atingiuMetadeAgora,
+                    finalizouCursoAgora,
                     origem: 'local'
                 };
             }
+
+            const pctAtual = Math.min(100, Math.round((concluidas.size / totalAulas) * 100));
+            return {
+                sucesso: true,
+                primeiraVez: false,
+                novoXP: this.carregarXP(),
+                xpGanha: 0,
+                totalConcluidas: concluidas.size,
+                novoPct: pctAtual,
+                atingiuMetadeAgora: false,
+                finalizouCursoAgora: false,
+                origem: 'local'
+            };
 
             return {
                 sucesso: true,
@@ -312,11 +339,12 @@
                 return;
             }
 
-            // Subtítulos (### Título)
-            if (trimmed.startsWith('### ')) {
+            // Subtítulos (## Título ou ### Título)
+            if (trimmed.startsWith('## ') || trimmed.startsWith('### ')) {
                 const h3 = document.createElement('h3');
                 h3.className = 'licao-subtitulo';
-                formatarTrechoSeguro(trimmed.replace(/^###\s+/, ''), h3);
+                const limpo = trimmed.replace(/^#{2,3}\s+/, '');
+                formatarTrechoSeguro(limpo, h3);
                 container.appendChild(h3);
                 paragrafoAtual = null;
                 blocoDestaque = null;
@@ -393,12 +421,22 @@
         });
     }
 
+    function calcularXpDaAula(tipo, aulaIndice) {
+        if (tipo === 'gamificada') return 30;
+        if (tipo === 'video-resumo') return 20;
+        if (tipo === 'texto') return 10;
+        const resto = (Number(aulaIndice) + 1) % 3;
+        return resto === 0 ? 30 : (resto === 2 ? 20 : 10);
+    }
+
     function obterConteudoAula(nomeCurso, aulaIndice, aulaTitulo) {
         const numeroAula = aulaIndice + 1;
+        const tipoPadrao = numeroAula % 3 === 0 ? 'gamificada' : (numeroAula % 3 === 2 ? 'video-resumo' : 'texto');
         if (window.GaleaConteudos) {
-            const pedagogico = window.GaleaConteudos.obter(cursoId, numeroAula);
+            const pedagogico = window.GaleaConteudos.obter(cursoId, numeroAula, aulaTitulo, trilha.aulas);
             if (pedagogico) {
                 return {
+                    tipo: pedagogico.tipo || tipoPadrao,
                     texto: pedagogico.conteudo,
                     visual: {
                         imagem: pedagogico.imagem,
@@ -409,14 +447,17 @@
             }
         }
 
+        const xpDesta = calcularXpDaAula(tipoPadrao, aulaIndice);
         return {
+            tipo: tipoPadrao,
             texto: [
                 `**Objetivo da lição:** Compreender os fundamentos essenciais de *${aulaTitulo}* e fixar o conhecimento de forma leve e prática.`,
                 `Nesta etapa do curso de **${nomeCurso}**, analisamos como esse conceito se aplica na prática. Cada lição foi planejada em blocos curtos para que você absorva o conteúdo no seu tempo, sem sobrecarga cognitiva.`,
                 `> **Dica Galea:** Leia com calma, experimente relacionar a ideia ao seu dia a dia e celebre cada pequeno passo concluído.`,
-                `Ao clicar no botão de conclusão abaixo, você conquista **+${XP_POR_AULA} XP** e desbloqueia a próxima aula na sua trilha.`
+                `Ao clicar no botão de conclusão abaixo, você conquista **+${xpDesta} XP** e desbloqueia a próxima aula na sua trilha.`
             ].join('\n\n'),
-            visual: null
+            visual: null,
+            gamificacao: null
         };
     }
 
@@ -467,6 +508,33 @@
         return li;
     }
 
+    // ---------- Componente de Vídeo Placeholder ----------
+    function renderizarVideoPlaceholder(container, tituloAula, ehRevisao, nomeAnterior) {
+        const bloco = document.createElement('div');
+        bloco.className = 'bloco-video-aula';
+
+        const placeholder = document.createElement('div');
+        placeholder.className = 'video-placeholder';
+
+        const playBtn = document.createElement('div');
+        playBtn.className = 'video-play-btn';
+        playBtn.innerHTML = '<span class="material-symbols-outlined" aria-hidden="true">play_arrow</span>';
+
+        const infoTag = document.createElement('span');
+        infoTag.className = 'video-info-tag';
+        infoTag.textContent = ehRevisao
+            ? `Videoaula de Revisão: ${nomeAnterior || 'Conceitos Anteriores'}`
+            : `Videoaula: ${tituloAula}`;
+
+        const avisoTag = document.createElement('span');
+        avisoTag.className = 'video-aviso-futuro';
+        avisoTag.innerHTML = '<span class="material-symbols-outlined" style="font-size: 16px;">videocam</span> Espaço reservado para o vídeo da aula';
+
+        placeholder.append(playBtn, infoTag, avisoTag);
+        bloco.appendChild(placeholder);
+        container.appendChild(bloco);
+    }
+
     // ---------- Player de lição (<dialog>) ----------
     function abrirLicao(indice, nomeAula, estado, elementoOrigem) {
         ultimoElementoFocado = elementoOrigem;
@@ -477,15 +545,53 @@
         licaoTitulo.textContent = `${indice + 1}. ${nomeAula}`;
 
         const aulaDados = obterConteudoAula(curso.nome, indice, nomeAula);
-        renderizarMarkdownSeguro(aulaDados.texto, licaoConteudo, aulaDados.visual);
+        const xpDestaAula = calcularXpDaAula(aulaDados.tipo, indice);
+        const ehGamificada = aulaDados.tipo === 'gamificada' || Boolean(aulaDados.gamificacao);
+        const trofeuAula = ehGamificada ? 'Prata 🥈' : 'Bronze 🥉';
+        licaoConteudo.replaceChildren();
+
+        // Botão de fechar sempre mostra "Voltar para a Trilha" (tela cheia para todos)
+        licaoFecharBtn.innerHTML = '<span class="material-symbols-outlined" aria-hidden="true">arrow_back</span><span>Voltar para a Trilha</span>';
+        licaoFecharBtn.setAttribute('aria-label', 'Voltar para a trilha');
 
         if (aulaDados.gamificacao && window.GaleaGamificacao) {
+            // TIPO 3: RESUMO DAS ANTERIORES EM GAMIFICAÇÃO (TOMA A TELA TODA)
             dialogoLicao.classList.add('com-gamificacao');
-            window.GaleaGamificacao.montar(licaoConteudo, aulaDados.gamificacao, () => {
-                licaoConcluirBtn.classList.add('desafio-liberado');
+
+            window.GaleaGamificacao.montar(licaoConteudo, aulaDados.gamificacao, async () => {
+                const resultado = await CamadaProgresso.salvarConclusao(cursoId, aulaAbertaIndice, trilha.aulas.length, xpDestaAula);
+                fecharLicao();
+                if (resultado.primeiraVez) {
+                    let msg = `Parabéns! Você concluiu "${nomeAula}", ganhou +${xpDestaAula} XP e um Troféu de Prata! 🥈`;
+                    if (resultado.finalizouCursoAgora) {
+                        msg += ` 🏆 Curso Concluído! Você conquistou Troféu de Ouro e Troféu de Platina!`;
+                    } else if (resultado.atingiuMetadeAgora) {
+                        msg += ` 🥇 Metade do curso alcançada! Você conquistou um Troféu de Ouro!`;
+                    }
+                    aviso.textContent = msg;
+                    if (window.parent !== window) {
+                        window.parent.postMessage({
+                            tipo: 'nova-notificacao',
+                            texto: msg,
+                            icone: 'stars'
+                        }, '*');
+                    }
+                } else {
+                    aviso.textContent = `Você revisou a aula "${nomeAula}".`;
+                }
+                renderizar();
             });
-        } else {
+        } else if (aulaDados.tipo === 'video-resumo') {
+            // TIPO 2: VÍDEO + TELA DE RESUMO PARA PASSAR PARA A PRÓXIMA
             dialogoLicao.classList.remove('com-gamificacao');
+
+            renderizarVideoPlaceholder(licaoConteudo, nomeAula, false);
+            renderizarMarkdownSeguro(aulaDados.texto, licaoConteudo, aulaDados.visual);
+        } else {
+            // TIPO 1: AULA DE TEXTO CONCEITUAL
+            dialogoLicao.classList.remove('com-gamificacao');
+
+            renderizarMarkdownSeguro(aulaDados.texto, licaoConteudo, aulaDados.visual);
         }
 
         const jaConcluida = estado === 'concluido';
@@ -494,7 +600,7 @@
             licaoConcluirTexto.textContent = 'Revisar aula';
             licaoConcluirBtn.classList.add('ja-concluido');
         } else {
-            licaoXpTexto.textContent = `+${XP_POR_AULA} XP`;
+            licaoXpTexto.textContent = `+${xpDestaAula} XP`;
             licaoConcluirTexto.textContent = 'Concluir aula';
             licaoConcluirBtn.classList.remove('ja-concluido');
         }
@@ -510,11 +616,28 @@
         }
     }
 
-    licaoFecharBtn.addEventListener('click', fecharLicao);
+    licaoFecharBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        fecharLicao();
+    });
 
-    // Clicar no fundo escuro (backdrop) fecha o diálogo
+    if (licaoSairRodapeBtn) {
+        licaoSairRodapeBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            fecharLicao();
+        });
+    }
+
+    // Tecla ESC fecha a lição imediatamente em qualquer modo
+    window.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && dialogoLicao.open) {
+            fecharLicao();
+        }
+    });
+
+    // Clicar no fundo escuro (backdrop) fecha o diálogo em lições normais; em tela cheia gamificada exige botão explícito
     dialogoLicao.addEventListener('click', evento => {
-        if (evento.target === dialogoLicao) {
+        if (evento.target === dialogoLicao && !dialogoLicao.classList.contains('com-gamificacao')) {
             fecharLicao();
         }
     });
@@ -531,12 +654,22 @@
         if (aulaAbertaIndice === null) return;
 
         const nomeAula = trilha.aulas[aulaAbertaIndice];
-        const resultado = await CamadaProgresso.salvarConclusao(cursoId, aulaAbertaIndice, trilha.aulas.length, XP_POR_AULA);
+        const aulaDados = obterConteudoAula(curso.nome, aulaAbertaIndice, nomeAula);
+        const xpDestaAula = calcularXpDaAula(aulaDados.tipo, aulaAbertaIndice);
+        const ehGamificada = aulaDados.tipo === 'gamificada' || Boolean(aulaDados.gamificacao);
+        const trofeuAula = ehGamificada ? 'Prata 🥈' : 'Bronze 🥉';
+
+        const resultado = await CamadaProgresso.salvarConclusao(cursoId, aulaAbertaIndice, trilha.aulas.length, xpDestaAula);
 
         fecharLicao();
 
         if (resultado.primeiraVez) {
-            const msg = `Parabéns! Você concluiu "${nomeAula}" e ganhou +${XP_POR_AULA} XP!`;
+            let msg = `Parabéns! Você concluiu "${nomeAula}", ganhou +${xpDestaAula} XP e um Troféu de ${trofeuAula}!`;
+            if (resultado.finalizouCursoAgora) {
+                msg += ` 🏆 Curso 100% Concluído! Você conquistou Troféu de Ouro e Troféu de Platina!`;
+            } else if (resultado.atingiuMetadeAgora) {
+                msg += ` 🥇 Metade do curso alcançada! Você conquistou um Troféu de Ouro!`;
+            }
             aviso.textContent = msg;
 
             // Notifica a home via postMessage para acionar o sino e o aviso rápido
