@@ -5,3 +5,10 @@ PORT=3000
 # Formato: postgresql://postgres.<ref-do-projeto>:<SENHA>@aws-0-<regiao>.pooler.supabase.com:5432/postgres
 # Se a senha tiver caracteres especiais (@ # / : ?), codifique (ex.: @ vira %40).
 DATABASE_URL=postgresql://postgres.SEU_PROJETO:SUA_SENHA@aws-0-sa-east-1.pooler.supabase.com:5432/postgres
+
+# Para realizar a conexão com suecesso, realize a geração de uma chave utilizando a linha de código no node:
+
+# node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))".
+
+# Após isso, só colar abaixo.
+SESSION_SECRET= 
