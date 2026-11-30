@@ -1,28 +1,30 @@
-import mysql from 'mysql2/promise';
+import pg from 'pg';
 import dotenv from 'dotenv';
 
+// Garante que o .env já foi lido antes de criar o pool
+// (os imports do ES Modules rodam antes do dotenv.config() do server.js)
 dotenv.config();
 
-// Pool de conexões compatível com MariaDB e MySQL
-const pool = mysql.createPool({
-    host: process.env.DB_HOST || 'localhost',
-    port: Number(process.env.DB_PORT) || 3306,
-    user: process.env.DB_USER || 'root',
-    password: process.env.DB_PASSWORD || '',
-    database: process.env.DB_NAME || 'Galea',
-    waitForConnections: true,
-    connectionLimit: 10,
-    queueLimit: 0,
-    charset: 'utf8mb4'
+const { Pool } = pg;
+
+const pool = new Pool({
+    connectionString: process.env.DATABASE_URL,
+    // Supabase exige SSL
+    ssl: { rejectUnauthorized: false },
+    max: 10,
 });
 
-// Função utilitária para verificar se a conexão está ativa
+pool.on('error', (err) => {
+    console.error('[Galea] Erro inesperado no pool do banco:', err.message);
+});
+
 export async function testarConexao() {
+    if (!process.env.DATABASE_URL) return false;
     try {
-        const conexao = await pool.getConnection();
-        conexao.release();
+        await pool.query('SELECT 1');
         return true;
     } catch (err) {
+        console.error('[Galea] Falha ao conectar no banco:', err.message);
         return false;
     }
 }

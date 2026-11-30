@@ -1,0 +1,86 @@
+/* Páginas do curso lidas do banco (curso-db.html e aula-db.html).
+   Usa as cores/fontes do projeto (style/style.css) e tem valores de reserva. */
+:root {
+    --db-cor1: var(--cor1, #3d348b);
+    --db-cor2: var(--cor2, #7678ed);
+    --db-fonte: var(--romanica, system-ui), system-ui, sans-serif;
+    --db-titulo: var(--darek, var(--romanica, system-ui)), system-ui, sans-serif;
+    --db-borda: #dcd7f3;
+    --db-fundo: #f4f2fb;
+    --db-texto: #1e003f;
+    --db-ok: #1b7f3b;
+    --db-erro: #c62828;
+}
+* { box-sizing: border-box; }
+body.db { margin: 0; background: #fff; color: var(--db-texto); font-family: var(--db-fonte); line-height: 1.5; }
+.db a { color: var(--db-cor1); }
+.db-topo { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 20px; border-bottom: 1px solid var(--db-borda); }
+.db-topo a { text-decoration: none; font-weight: 700; }
+.db-pagina { max-width: 860px; margin: 0 auto; padding: 24px 16px 80px; }
+.db-aviso { padding: 14px 16px; border-radius: 10px; background: var(--db-fundo); border: 1px solid var(--db-borda); }
+.db-aviso.db-erro { border-color: var(--db-erro); color: var(--db-erro); font-weight: 600; }
+
+/* capa */
+.db-capa { position: relative; border-radius: 14px; overflow: hidden; background: var(--db-cor1); min-height: 180px; margin-bottom: 20px; }
+.db-capa img { width: 100%; height: 240px; object-fit: cover; display: block; opacity: .55; }
+.db-capa h1 { position: absolute; left: 20px; bottom: 16px; margin: 0; color: #fff; font-family: var(--db-titulo); font-size: 2rem; text-shadow: 0 2px 8px rgba(0,0,0,.5); }
+.db-capa.sem-imagem h1 { position: static; padding: 40px 20px; }
+.db-fatos { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 22px; }
+.db-fato { background: var(--db-fundo); border: 1px solid var(--db-borda); border-radius: 8px; padding: 6px 12px; font-size: .9rem; }
+.db-fato b { color: var(--db-cor1); }
+
+/* trilha */
+.db-modulo { border: 1px solid var(--db-borda); border-radius: 12px; margin: 14px 0; overflow: hidden; }
+.db-modulo > h2 { margin: 0; padding: 12px 16px; background: var(--db-fundo); font-size: 1.05rem; }
+.db-modulo .db-num { display: inline-block; min-width: 26px; text-align: center; margin-right: 8px; background: var(--db-cor1); color: #fff; border-radius: 99px; font-size: .85rem; padding: 1px 8px; }
+.db-aulas { list-style: none; margin: 0; padding: 0; }
+.db-aulas li + li { border-top: 1px solid var(--db-borda); }
+.db-aulas a { display: flex; justify-content: space-between; gap: 12px; align-items: center; padding: 12px 16px; text-decoration: none; color: inherit; }
+.db-aulas a:hover, .db-aulas a:focus-visible { background: var(--db-fundo); }
+.db-aulas small { color: #5a5a6e; display: block; }
+.db-xp { white-space: nowrap; font-weight: 700; color: var(--db-cor1); }
+
+/* aula */
+.db-aula-titulo { font-family: var(--db-titulo); color: var(--db-cor1); margin: 4px 0 0; }
+.db-aula-sub { color: #5a5a6e; margin: 0 0 20px; }
+.db-bloco { margin: 22px 0; }
+.db-bloco > h3 { margin: 0 0 8px; font-size: 1rem; color: #5a5a6e; text-transform: uppercase; letter-spacing: .04em; }
+.db-video { width: 100%; aspect-ratio: 16 / 9; border: 0; border-radius: 12px; background: #000; }
+.db-imagem { max-width: 100%; border-radius: 10px; display: block; }
+.db-md h2, .db-md h3, .db-md h4, .db-md h5 { color: var(--db-cor1); margin: 1.2em 0 .4em; }
+.db-md p, .db-md li { margin: .4em 0; }
+.db-md blockquote { margin: 1em 0; padding: 8px 14px; border-left: 4px solid var(--db-cor2); background: var(--db-fundo); border-radius: 0 8px 8px 0; }
+.db-md code { background: var(--db-fundo); padding: 1px 6px; border-radius: 5px; font-size: .92em; }
+
+/* quiz */
+.db-quiz { border: 2px solid var(--db-borda); border-radius: 14px; padding: 16px; background: #fff; }
+.db-quiz-tipo { display: inline-block; font-size: .72rem; font-weight: 700; background: var(--db-cor1); color: #fff; border-radius: 99px; padding: 1px 10px; margin-bottom: 8px; }
+.db-quiz-pergunta { font-weight: 700; margin: 0 0 12px; }
+.db-quiz-img { max-width: 100%; border-radius: 8px; margin-bottom: 10px; }
+.db-quiz-opcoes { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
+.db-quiz-opcoes.db-coluna { flex-direction: column; }
+.db-chip { border: 2px solid var(--db-borda); background: #fff; color: var(--db-texto); border-radius: 10px; padding: 8px 14px; cursor: pointer; font: inherit; text-align: left; }
+.db-chip:hover { background: var(--db-fundo); }
+.db-chip.db-marcado { border-color: var(--db-cor1); background: var(--db-fundo); box-shadow: inset 0 0 0 1px var(--db-cor1); }
+.db-chip.db-certo { border-color: var(--db-ok); background: #e7f6ec; }
+.db-chip.db-errado { border-color: var(--db-erro); background: #fdecec; }
+.db-chip[disabled] { cursor: default; }
+.db-linha-codigo { font-family: ui-monospace, Consolas, monospace; font-size: .9rem; }
+.db-lacuna { display: inline-block; min-width: 90px; border-bottom: 3px solid var(--db-cor1); text-align: center; padding: 0 8px; font-weight: 700; color: var(--db-cor1); }
+.db-sequencia { min-height: 44px; border: 2px dashed var(--db-borda); border-radius: 10px; padding: 8px; display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
+.db-sequencia:empty::before { content: 'Clique nos itens abaixo na ordem correta'; color: #8a8a9e; }
+.db-quiz-acoes { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 10px; }
+.db-btn { background: var(--db-cor1); color: #fff; border: 0; border-radius: 8px; padding: 9px 18px; font: inherit; font-weight: 700; cursor: pointer; }
+.db-btn:hover { background: var(--db-cor2); }
+.db-btn[disabled] { opacity: .5; cursor: default; }
+.db-btn.db-claro { background: #fff; color: var(--db-cor1); border: 2px solid var(--db-cor1); }
+.db-quiz-resultado { margin-top: 10px; padding: 10px 14px; border-radius: 8px; font-weight: 600; }
+.db-quiz-resultado.db-ok { background: #e7f6ec; color: var(--db-ok); }
+.db-quiz-resultado.db-erro { background: #fdecec; color: var(--db-erro); }
+.db-quiz-resultado p { margin: 6px 0 0; font-weight: 400; color: var(--db-texto); }
+.db-quiz-dica { margin-top: 8px; font-size: .92rem; color: #5a5a6e; }
+
+.db-nav { display: flex; justify-content: space-between; gap: 12px; margin-top: 36px; flex-wrap: wrap; }
+.db-placar { margin: 28px 0 0; padding: 12px 16px; border-radius: 10px; background: var(--db-fundo); border: 1px solid var(--db-borda); font-weight: 700; }
+.db-visualmente-oculto { position: absolute; left: -9999px; }
+@media (max-width: 560px) { .db-capa h1 { font-size: 1.5rem; } .db-aulas a { flex-direction: column; align-items: flex-start; gap: 2px; } }

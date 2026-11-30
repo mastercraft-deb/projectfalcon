@@ -46,9 +46,9 @@ app.listen(port, async () => {
     console.log(`[Galea] Servidor rodando em http://localhost:${port}`);
     const dbAtivo = await testarConexao();
     if (dbAtivo) {
-        console.log('[Galea] Conexão com o banco de dados MariaDB/MySQL estabelecida com sucesso.');
+        console.log('[Galea] Conexão com o banco de dados Supabase (PostgreSQL) estabelecida com sucesso.');
     } else {
-        console.log('[Galea] Nota: Banco de dados MariaDB ainda não conectado ou em produção (utilizando fallback seguro).');
+        console.log('[Galea] Atenção: não foi possível conectar ao banco. Confira o DATABASE_URL no .env.');
     }
 });
 

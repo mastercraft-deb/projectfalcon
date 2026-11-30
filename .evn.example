@@ -1,0 +1,7 @@
+# Copie este arquivo para ".env" e preencha. O ".env" NUNCA vai para o GitHub.
+PORT=3000
+
+# Supabase: painel do projeto > botão "Connect" > "Session pooler"
+# Formato: postgresql://postgres.<ref-do-projeto>:<SENHA>@aws-0-<regiao>.pooler.supabase.com:5432/postgres
+# Se a senha tiver caracteres especiais (@ # / : ?), codifique (ex.: @ vira %40).
+DATABASE_URL=postgresql://postgres.SEU_PROJETO:SUA_SENHA@aws-0-sa-east-1.pooler.supabase.com:5432/postgres
