@@ -315,14 +315,27 @@
             const dados = await resp.json().catch(() => ({}));
 
             if (resp.ok) {
-                if (dados.usuario?.nome) {
-                    try {
-                        localStorage.setItem('galea_nome_perfil', dados.usuario.nome);
+                try {
+                    const chavesLimpar = [
+                        'galea_usuario', 'galea_token', 'galea_nome_perfil', 'galea_foto_perfil',
+                        'galea_foto_perfil_gravada', 'galea_sobre_perfil', 'galea_usuario_xp',
+                        'galea_aulas_concluidas', 'galea_meus_cursos'
+                    ];
+                    chavesLimpar.forEach(c => localStorage.removeItem(c));
+
+                    if (dados.usuario) {
+                        localStorage.setItem('galea_usuario', JSON.stringify(dados.usuario));
+                        if (dados.usuario.nome) {
+                            localStorage.setItem('galea_nome_perfil', dados.usuario.nome);
+                        }
+                        if (dados.usuario.foto_de_perfil) {
+                            localStorage.setItem('galea_foto_perfil', dados.usuario.foto_de_perfil);
+                        }
                         if (dados.usuario.xp_total !== undefined) {
                             localStorage.setItem('galea_usuario_xp', String(dados.usuario.xp_total));
                         }
-                    } catch (e) {}
-                }
+                    }
+                } catch (e) {}
                 window.location.href = 'home.html';
             } else {
                 erroLogin.textContent = dados.erro || 'Credenciais inválidas.';

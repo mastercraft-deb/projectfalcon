@@ -106,22 +106,29 @@
     }
 
     // ---------- perfil (nick e foto de quem está logado) ----------
-    // Prioridade: o que a home entregar (perfilDaHome) > o que estiver salvo no navegador > padrão.
-    // A home é consultada porque esta página pode não compartilhar o armazenamento com a do perfil.
-    let perfilDaHome = { nome: null, foto: null };
+    let perfilDaHome = { id: null, nome: null, foto: null };
 
     function lerPerfil() {
         let nome = NOME_PADRAO;
         let foto = FOTO_PADRAO;
+        let id = null;
         try {
+            const rawUser = localStorage.getItem('galea_usuario');
+            if (rawUser) {
+                const u = JSON.parse(rawUser);
+                if (u.id) id = u.id;
+                if (u.nome) nome = u.nome;
+                if (u.foto_de_perfil) foto = u.foto_de_perfil;
+            }
             const nomeSalvo = localStorage.getItem(CHAVE_NOME);
             if (nomeSalvo) nome = nomeSalvo;
             const fotoSalva = localStorage.getItem(CHAVE_FOTO);
-            if (fotoSalva && fotoSalva.startsWith('data:image/')) foto = fotoSalva;
+            if (fotoSalva && (fotoSalva.startsWith('data:image/') || fotoSalva.startsWith('http') || fotoSalva.startsWith('/'))) foto = fotoSalva;
         } catch (e) { /* sem armazenamento: usa os padrões */ }
+        if (perfilDaHome.id) id = perfilDaHome.id;
         if (perfilDaHome.nome) nome = perfilDaHome.nome;
         if (perfilDaHome.foto) foto = perfilDaHome.foto;
-        return { nome, foto };
+        return { id, nome, foto };
     }
 
     // ---------- guardar e carregar ----------
@@ -242,12 +249,35 @@
         aviso.textContent = texto;
     }
 
-    // Quem escreveu a mensagem: "eu" usa o perfil atual; os demais vêm dos exemplos
+    // Quem escreveu a mensagem: "eu" valida se é do usuário atual; se for de outra conta, preserva o autor original
     function dadosDoAutor(msg) {
+        const perfil = lerPerfil();
+        let souEu = false;
+
         if (msg.autor === 'eu') {
-            const perfil = lerPerfil();
+            if (msg.autorId && perfil.id) {
+                souEu = (Number(msg.autorId) === Number(perfil.id));
+            } else if (msg.autorNome && perfil.nome) {
+                souEu = (msg.autorNome.trim().toLowerCase() === perfil.nome.trim().toLowerCase());
+            } else if (!msg.autorId && !msg.autorNome) {
+                souEu = true; // legado caso não haja metadados de autor
+            }
+        }
+
+        if (souEu) {
             return { nome: perfil.nome, foto: perfil.foto, eu: true };
         }
+
+        // Se a mensagem foi escrita por outro usuário cadastrado
+        if (msg.autor === 'eu' || msg.autorNome) {
+            return {
+                nome: msg.autorNome || 'Estudante Galea',
+                foto: msg.autorFoto || null,
+                cor: '#8b5cf6',
+                eu: false
+            };
+        }
+
         const exemplo = AUTORES_EXEMPLO[msg.autor] || { nome: 'Membro', cor: '#555' };
         return { nome: exemplo.nome, cor: exemplo.cor, eu: false };
     }
@@ -555,10 +585,14 @@
 
         const id = novoId();
         novaId = id;
+        const p = lerPerfil();
         mensagens.push({
             id,
             chat: chatAtual,            // a mensagem pertence ao chat que está aberto
             autor: 'eu',
+            autorId: p.id || null,
+            autorNome: p.nome,
+            autorFoto: p.foto || null,
             texto,
             quando: Date.now(),
             respostaA: respondendoId
@@ -616,11 +650,14 @@
             } // isso aqui é a correção que faz as mensagens do usuario serem apagadas quando ele apaga na home, e também faz o avatar e o nome atualizarem quando ele muda no perfil
             if (!dados || dados.tipo !== 'perfil') return;
 
+            if (dados.id) perfilDaHome.id = dados.id;
             if (typeof dados.nome === 'string' && dados.nome.trim()) {
                 perfilDaHome.nome = dados.nome.trim().slice(0, 40);
             }
-            if (typeof dados.foto === 'string' && dados.foto.startsWith('data:image/')) {
+            if (typeof dados.foto === 'string' && (dados.foto.startsWith('data:image/') || dados.foto.startsWith('http') || dados.foto.startsWith('/'))) {
                 perfilDaHome.foto = dados.foto;
+            } else if (dados.foto === null) {
+                perfilDaHome.foto = null;
             }
             avatarCompositor.src = lerPerfil().foto;
             renderizar();

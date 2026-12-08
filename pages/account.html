@@ -248,20 +248,48 @@
             }
 
             // ---------- ao abrir: mostra nome e foto salvos ----------
-            // (Por enquanto ficam só neste navegador. Com o banco de dados, virão do PHP.)
             let nomeSalvo = null;          // nome escolhido pelo usuário (null = ainda o padrão)
             let fotoPersonalizada = null;  // foto escolhida pelo usuário (null = ainda a padrão)
             try {
                 nomeSalvo = localStorage.getItem(CHAVE_NOME);
                 if (nomeSalvo) nome.textContent = nomeSalvo;
                 const fotoSalva = localStorage.getItem(CHAVE_FOTO);
-                if (fotoSalva && fotoSalva.startsWith('data:image/')) {
+                if (fotoSalva && (fotoSalva.startsWith('data:image/') || fotoSalva.startsWith('http') || fotoSalva.startsWith('/'))) {
                     aplicarFoto(fotoSalva);
                     fotoPersonalizada = fotoSalva;
+                } else {
+                    aplicarFoto('../images/avatar-default.webp');
                 }
                 sobreSalvo = (localStorage.getItem(CHAVE_SOBRE) || '').slice(0, MAX_SOBRE);
             } catch (e) { /* sem armazenamento: segue com os padrões */ }
             mostrarSobre(sobreSalvo);
+
+            // Sincroniza com o backend para obter os dados frescos do usuário logado
+            (async () => {
+                try {
+                    const resp = await fetch('/api/auth/me', { credentials: 'include' });
+                    if (resp.ok) {
+                        const dados = await resp.json();
+                        if (dados.usuario) {
+                            if (dados.usuario.nome) {
+                                nomeSalvo = dados.usuario.nome;
+                                nome.textContent = nomeSalvo;
+                                try { localStorage.setItem(CHAVE_NOME, nomeSalvo); } catch (e) {}
+                            }
+                            if (dados.usuario.foto_de_perfil) {
+                                fotoPersonalizada = dados.usuario.foto_de_perfil;
+                                aplicarFoto(fotoPersonalizada);
+                                try { localStorage.setItem(CHAVE_FOTO, fotoPersonalizada); } catch (e) {}
+                            } else {
+                                fotoPersonalizada = null;
+                                aplicarFoto('../images/avatar-default.webp');
+                                try { localStorage.removeItem(CHAVE_FOTO); } catch (e) {}
+                            }
+                            avisarPerfil();
+                        }
+                    }
+                } catch (e) {}
+            })();
 
             // Informa a home do nome/foto atuais. É a home que entrega o perfil às outras páginas
             // (comunidade etc.), mesmo quando o navegador não compartilha o armazenamento entre elas.
@@ -411,6 +439,17 @@
                 } catch (e) { /* ignora */ }
 
                 avisarPerfil(); // a home atualiza a foto do canto e guarda o perfil para as outras páginas
+
+                // Persiste atualização no banco de dados para a conta atual
+                fetch('/api/auth/atualizar', {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    credentials: 'include',
+                    body: JSON.stringify({
+                        nome: nomePendente,
+                        foto_de_perfil: novaFoto || fotoPersonalizada
+                    })
+                }).catch(() => {});
 
                 aviso.textContent = 'Perfil atualizado.';
                 dialogoEditar.close();

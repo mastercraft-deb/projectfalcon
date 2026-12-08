@@ -126,6 +126,7 @@
 }
 
 .lateral-nome {
+    font-family: var(--darek);
     font-size: 1.5rem;
     font-weight: 700;
     letter-spacing: 0.08em;
