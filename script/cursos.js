@@ -124,27 +124,22 @@ window.GaleaCursos = (() => {
                 }
             }
 
-            // Sincroniza o progresso se o usuário estiver autenticado
+            // Sincroniza o progresso e os cursos exclusivos do usuário autenticado
             const respProgresso = await fetch('/api/progresso', { credentials: 'include' });
             if (respProgresso.ok) {
                 const dadosProg = await respProgresso.json();
-                if (Array.isArray(dadosProg.cursos)) {
-                    const mapaProgresso = new Map(dadosProg.cursos.map(c => [c.id, c.progresso]));
-                    const listaMesclada = lista.map(c => ({
-                        ...c,
-                        progresso: mapaProgresso.has(c.id) ? Math.max(c.progresso, mapaProgresso.get(c.id)) : c.progresso
-                    }));
-
-                    for (const c of dadosProg.cursos) {
-                        if ((c.concluidas_qtd > 0 || c.progresso > 0) && !listaMesclada.some(item => item.id === c.id)) {
-                            listaMesclada.push({ id: c.id, progresso: c.progresso });
-                        }
-                    }
-
-                    if (JSON.stringify(listaMesclada) !== JSON.stringify(lista)) {
-                        definir(listaMesclada);
-                    }
+                if (Array.isArray(dadosProg.meus_cursos)) {
+                    const listaUsuario = limpar(dadosProg.meus_cursos) || [];
+                    definir(listaUsuario);
+                } else if (Array.isArray(dadosProg.cursos)) {
+                    const cursosDoUsuario = dadosProg.cursos
+                        .filter(c => c.matriculado || c.concluidas_qtd > 0 || c.progresso > 0)
+                        .map(c => ({ id: c.id, progresso: c.progresso }));
+                    definir(cursosDoUsuario);
                 }
+            } else if (respProgresso.status === 401) {
+                // Usuário deslogado: esvazia cursos em memória
+                definir([]);
             }
         } catch (e) {
             console.warn('[Galea API] Servidor offline ou inacessível. Operando em modo cache local.');
@@ -194,12 +189,26 @@ window.GaleaCursos = (() => {
             const curso = this.buscar(id);
             if (!curso || this.estaNosMeus(id)) return false;
             definir([...lista, { id, progresso: curso.progressoInicial || 0 }], { acao: 'adicionado', id, nome: curso.nome });
+            try {
+                fetch('/api/progresso/matricular', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    credentials: 'include',
+                    body: JSON.stringify({ curso_id: id })
+                }).catch(() => {});
+            } catch (e) {}
             return true;
         },
 
         remover(id) {
             if (!this.estaNosMeus(id)) return false;
             definir(lista.filter(i => i.id !== id), { acao: 'removido', id, nome: (this.buscar(id) || {}).nome || id });
+            try {
+                fetch('/api/progresso/matricular/' + encodeURIComponent(id), {
+                    method: 'DELETE',
+                    credentials: 'include'
+                }).catch(() => {});
+            } catch (e) {}
             return true;
         },
 

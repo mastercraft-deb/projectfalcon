@@ -110,13 +110,24 @@ export const CATALOGO_CURSOS = [
 export async function listarCursos(req, res, next) {
     try {
         try {
-            // Tenta consultar cursos do MariaDB
-            const [linhas] = await pool.execute('SELECT id, slug, nome, descricao, imagem, xp_total, total_aulas FROM cursos ORDER BY id ASC');
+            // Tenta consultar cursos do MariaDB (tabela curso no schema novo ou cursos no legado)
+            const [linhas] = await pool.execute(
+                'SELECT id, slug, nome, descricao, COALESCE(capa_url, pagina) as imagem, xp_total, total_aulas FROM curso ORDER BY id ASC'
+            );
             if (linhas.length > 0) {
                 return res.status(200).json(linhas);
             }
         } catch (dbErr) {
-            // Fallback para o catálogo estruturado caso o banco esteja na Fase 4
+            try {
+                const [linhasLegadas] = await pool.execute(
+                    'SELECT id, slug, nome, descricao, imagem, xp_total, total_aulas FROM cursos ORDER BY id ASC'
+                );
+                if (linhasLegadas.length > 0) {
+                    return res.status(200).json(linhasLegadas);
+                }
+            } catch (errLegado) {
+                // Fallback para o catálogo estruturado
+            }
         }
 
         const cursosCompletos = CATALOGO_CURSOS.map(c => ({

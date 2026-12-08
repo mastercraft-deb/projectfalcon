@@ -515,12 +515,20 @@
 
             if (resp.ok) {
                 try {
+                    const chavesLimpar = [
+                        'galea_usuario', 'galea_token', 'galea_nome_perfil', 'galea_foto_perfil',
+                        'galea_foto_perfil_gravada', 'galea_sobre_perfil', 'galea_usuario_xp',
+                        'galea_aulas_concluidas', 'galea_meus_cursos'
+                    ];
+                    chavesLimpar.forEach(c => localStorage.removeItem(c));
+
+                    if (dados.usuario) {
+                        localStorage.setItem('galea_usuario', JSON.stringify(dados.usuario));
+                    }
                     localStorage.setItem('galea_nome_perfil', dados.usuario?.nome || `${nomeInput.value.trim()} ${sobrenomeInput.value.trim()}`.trim());
                     localStorage.setItem('galea_usuario_xp', '0');
                     localStorage.setItem('galea_meus_cursos', '[]');
                     localStorage.setItem('galea_aulas_concluidas', '{}');
-                    localStorage.removeItem('galea_foto_perfil');
-                    localStorage.removeItem('galea_sobre_perfil');
                 } catch (e) {}
                 window.location.href = 'home.html';
             } else {

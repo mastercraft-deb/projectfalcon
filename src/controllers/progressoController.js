@@ -29,10 +29,18 @@ export async function obterProgresso(req, res, next) {
         let aulasConcluidasPorCurso = {};
 
         try {
-            // Busca XP do usuário no banco
-            const [users] = await pool.execute('SELECT xp_total FROM usuarios WHERE id = ?', [usuarioId]);
-            if (users.length > 0) {
-                xpTotal = users[0].xp_total;
+            // Busca XP do usuário no banco (da tabela aluno no schema novo ou usuarios no legado)
+            try {
+                const [alunos] = await pool.execute('SELECT xp FROM aluno WHERE id = ?', [usuarioId]);
+                if (alunos.length > 0) {
+                    xpTotal = alunos[0].xp;
+                } else {
+                    const [users] = await pool.execute('SELECT xp_total FROM usuarios WHERE id = ?', [usuarioId]);
+                    if (users.length > 0) xpTotal = users[0].xp_total;
+                }
+            } catch (xpErr) {
+                const [users] = await pool.execute('SELECT xp_total FROM usuarios WHERE id = ?', [usuarioId]).catch(() => [[]]);
+                if (users.length > 0) xpTotal = users[0].xp_total;
             }
 
             // Busca todas as aulas concluídas pelo usuário
@@ -56,19 +64,41 @@ export async function obterProgresso(req, res, next) {
             }
         }
 
+        // Busca matrículas ativas no banco para isolamento de cursos por usuário
+        let matriculasUsuario = new Map();
+        try {
+            const [mRows] = await pool.execute(
+                `SELECT c.slug, m.progresso, m.status, m.favorito
+                 FROM matricula m
+                 JOIN curso c ON c.id = m.fk_curso_id
+                 WHERE m.fk_aluno_id = ?`,
+                [usuarioId]
+            );
+            mRows.forEach(r => {
+                matriculasUsuario.set(r.slug, r);
+            });
+        } catch (mErr) {}
+
         // Calcula estatísticas por curso
         const cursosResumo = CATALOGO_CURSOS.map(c => {
             const concluidas = aulasConcluidasPorCurso[c.id] || [];
             const pct = Math.min(100, Math.round((concluidas.length / c.aulas.length) * 100));
+            const matriculado = matriculasUsuario.has(c.id) || concluidas.length > 0;
             return {
                 id: c.id,
                 nome: c.nome,
                 total_aulas: c.aulas.length,
                 concluidas_qtd: concluidas.length,
                 progresso: pct,
+                matriculado,
                 concluido: pct >= 100
             };
         });
+
+        // "Meus Cursos" estritamente pertencentes a este usuário autenticado
+        const meusCursos = cursosResumo
+            .filter(c => c.matriculado || c.concluidas_qtd > 0 || c.progresso > 0)
+            .map(c => ({ id: c.id, progresso: c.progresso }));
 
         // Sistema de Troféus Galea:
         // Bronze: Aulas de texto e vídeo concluídas
@@ -106,6 +136,7 @@ export async function obterProgresso(req, res, next) {
             xp_total: xpTotal,
             aulas_concluidas: aulasConcluidasPorCurso,
             cursos: cursosResumo,
+            meus_cursos: meusCursos,
             trofeus: {
                 bronze: trofeuBronze,
                 prata: trofeuPrata,
@@ -165,24 +196,63 @@ export async function concluirAula(req, res, next) {
 
             if (existe.length > 0) {
                 // Já concluída: idempotência (não soma XP)
-                const [u] = await pool.execute('SELECT xp_total FROM usuarios WHERE id = ?', [usuarioId]);
-                novoXp = u.length > 0 ? u[0].xp_total : 0;
+                const [a] = await pool.execute('SELECT xp FROM aluno WHERE id = ?', [usuarioId]).catch(() => [[]]);
+                if (a.length > 0) {
+                    novoXp = a[0].xp;
+                } else {
+                    const [u] = await pool.execute('SELECT xp_total FROM usuarios WHERE id = ?', [usuarioId]).catch(() => [[]]);
+                    novoXp = u.length > 0 ? u[0].xp_total : 0;
+                }
                 primeiraVez = false;
             } else {
-                // Registra conclusão
+                // Registra conclusão da aula na trilha
                 await pool.execute(
                     'INSERT INTO progresso (usuario_id, curso_slug, aula_ordem, concluida_em) VALUES (?, ?, ?, NOW())',
                     [usuarioId, curso_id, ordemNum]
                 );
 
-                // Incrementa XP do usuário com o valor correspondente da aula
+                // Incrementa XP na tabela aluno (schema novo)
+                await pool.execute(
+                    'UPDATE aluno SET xp = xp + ? WHERE id = ?',
+                    [XP_RECOMPENSA, usuarioId]
+                ).catch(() => {});
+
+                // Incrementa XP na tabela usuarios (legado)
                 await pool.execute(
                     'UPDATE usuarios SET xp_total = xp_total + ? WHERE id = ?',
                     [XP_RECOMPENSA, usuarioId]
-                );
+                ).catch(() => {});
 
-                const [u] = await pool.execute('SELECT xp_total FROM usuarios WHERE id = ?', [usuarioId]);
-                novoXp = u.length > 0 ? u[0].xp_total : XP_RECOMPENSA;
+                // Atualiza ou insere na tabela matricula do aluno
+                try {
+                    const [cRows] = await pool.execute('SELECT id FROM curso WHERE slug = ? LIMIT 1', [curso_id]);
+                    if (cRows.length > 0) {
+                        const cursoDbId = cRows[0].id;
+                        const [concluidasCurso] = await pool.execute(
+                            'SELECT COUNT(*) as qtd FROM progresso WHERE usuario_id = ? AND curso_slug = ?',
+                            [usuarioId, curso_id]
+                        );
+                        const totalAulasCurso = curso.aulas.length;
+                        const pct = Math.min(100, Math.round((concluidasCurso[0].qtd / totalAulasCurso) * 100));
+                        const statusMatricula = pct >= 100 ? 'concluído' : 'cursando';
+
+                        await pool.execute(
+                            `INSERT INTO matricula (fk_aluno_id, fk_curso_id, status, data_inicio, progresso)
+                             VALUES (?, ?, ?, CURRENT_DATE(), ?)
+                             ON DUPLICATE KEY UPDATE progresso = VALUES(progresso), status = VALUES(status)`,
+                            [usuarioId, cursoDbId, statusMatricula, pct]
+                        );
+                    }
+                } catch (matErr) {}
+
+                // Busca o XP atualizado
+                const [a] = await pool.execute('SELECT xp FROM aluno WHERE id = ?', [usuarioId]).catch(() => [[]]);
+                if (a.length > 0) {
+                    novoXp = a[0].xp;
+                } else {
+                    const [u] = await pool.execute('SELECT xp_total FROM usuarios WHERE id = ?', [usuarioId]).catch(() => [[]]);
+                    novoXp = u.length > 0 ? u[0].xp_total : XP_RECOMPENSA;
+                }
                 primeiraVez = true;
             }
         } catch (dbErr) {
@@ -213,6 +283,76 @@ export async function concluirAula(req, res, next) {
             aula_ordem: ordemNum,
             mensagem: primeiraVez ? `Aula concluída com sucesso! +${XP_RECOMPENSA} XP` : 'Aula revisada com sucesso.'
         });
+    } catch (err) {
+        next(err);
+    }
+}
+
+export async function matricularCurso(req, res, next) {
+    try {
+        const usuarioId = req.usuario.id;
+        const { curso_id } = req.body;
+
+        if (!curso_id || typeof curso_id !== 'string') {
+            return res.status(400).json({ erro: 'O campo curso_id é obrigatório.' });
+        }
+
+        const curso = CATALOGO_CURSOS.find(c => c.id === curso_id);
+        if (!curso) {
+            return res.status(404).json({ erro: 'Curso não encontrado.' });
+        }
+
+        try {
+            const [cRows] = await pool.execute('SELECT id FROM curso WHERE slug = ? LIMIT 1', [curso_id]);
+            if (cRows.length > 0) {
+                const cursoDbId = cRows[0].id;
+                await pool.execute(
+                    `INSERT INTO matricula (fk_aluno_id, fk_curso_id, status, data_inicio, progresso)
+                     VALUES (?, ?, 'cursando', CURRENT_DATE(), 0)
+                     ON DUPLICATE KEY UPDATE status = 'cursando'`,
+                    [usuarioId, cursoDbId]
+                );
+            }
+        } catch (dbErr) {
+            // Em caso de fallback ou aluno ainda não cadastrado na tabela aluno
+            try {
+                await pool.execute('INSERT IGNORE INTO aluno (id, xp) VALUES (?, 0)', [usuarioId]);
+                const [cRows] = await pool.execute('SELECT id FROM curso WHERE slug = ? LIMIT 1', [curso_id]);
+                if (cRows.length > 0) {
+                    await pool.execute(
+                        `INSERT INTO matricula (fk_aluno_id, fk_curso_id, status, data_inicio, progresso)
+                         VALUES (?, ?, 'cursando', CURRENT_DATE(), 0)
+                         ON DUPLICATE KEY UPDATE status = 'cursando'`,
+                        [usuarioId, cRows[0].id]
+                    );
+                }
+            } catch (ignoreErr) {}
+        }
+
+        return res.status(200).json({ sucesso: true, mensagem: `Matrícula realizada no curso ${curso.nome}.`, curso_id });
+    } catch (err) {
+        next(err);
+    }
+}
+
+export async function desmatricularCurso(req, res, next) {
+    try {
+        const usuarioId = req.usuario.id;
+        const curso_id = req.params.curso_id || req.body.curso_id;
+
+        if (!curso_id || typeof curso_id !== 'string') {
+            return res.status(400).json({ erro: 'O campo curso_id é obrigatório.' });
+        }
+
+        try {
+            const [cRows] = await pool.execute('SELECT id FROM curso WHERE slug = ? LIMIT 1', [curso_id]);
+            if (cRows.length > 0) {
+                const cursoDbId = cRows[0].id;
+                await pool.execute('DELETE FROM matricula WHERE fk_aluno_id = ? AND fk_curso_id = ?', [usuarioId, cursoDbId]);
+            }
+        } catch (dbErr) {}
+
+        return res.status(200).json({ sucesso: true, mensagem: 'Curso removido dos seus cursos.', curso_id });
     } catch (err) {
         next(err);
     }

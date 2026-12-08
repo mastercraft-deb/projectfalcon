@@ -30,6 +30,24 @@ app.use('/api/cursos', cursosRoutes);
 app.use('/api/trilhas', trilhasRoutes);
 app.use('/api/progresso', progressoRoutes);
 
+// Bloqueio de segurança: restringe acesso público a arquivos internos e de configuração
+app.use((req, res, next) => {
+    const caminho = req.path.toLowerCase();
+    if (
+        caminho.startsWith('/package') ||
+        caminho.startsWith('/.env') ||
+        caminho.startsWith('/.git') ||
+        caminho.startsWith('/database') ||
+        caminho.startsWith('/src') ||
+        caminho === '/server.js' ||
+        caminho.endsWith('.sql') ||
+        caminho.endsWith('.env')
+    ) {
+        return res.status(403).json({ erro: 'Acesso negado: recurso confidencial do sistema.' });
+    }
+    next();
+});
+
 // Servir arquivos estáticos do front-end na mesma origem
 app.use(express.static(__dirname));
 
