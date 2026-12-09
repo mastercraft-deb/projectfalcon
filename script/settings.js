@@ -141,15 +141,15 @@
         else location.href = 'account.html';
     });
 
-    document.getElementById('acao-sair').addEventListener('click', async () => {
-        if (temHome) {
-            window.parent.postMessage({ tipo: 'abrir-sair' }, '*');
-        } else {
-            try { await fetch('/api/auth/logout', { method: 'POST', credentials: 'include' }); } catch (e) {}
-            const chaves = ['galea_usuario', 'galea_token', 'galea_nome_perfil', 'galea_foto_perfil', 'galea_foto_perfil_gravada', 'galea_sobre_perfil', 'galea_usuario_xp', 'galea_aulas_concluidas', 'galea_meus_cursos'];
-            chaves.forEach(c => { try { localStorage.removeItem(c); } catch (e) {} });
-            location.href = '../login.html';
-        }
+    document.getElementById('acao-sair').addEventListener('click', () => {
+        if (temHome) window.parent.postMessage({ tipo: 'abrir-sair' }, '*');
+        else location.href = '../login.html';
+    });
+
+    // Pede à home para abrir o tutorial de boas-vindas (só existe dentro da home)
+    document.getElementById('acao-tutorial').addEventListener('click', () => {
+        if (temHome) window.parent.postMessage({ tipo: 'iniciar-tutorial' }, '*');
+        else location.href = '../home.html?tutorial=1';
     });
 
     // ---------- ALTERAR E-MAIL ----------

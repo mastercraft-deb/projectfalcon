@@ -1,14 +1,19 @@
 @charset "UTF-8";
 
-
 /* =====================================================
-   TRILHA DE MÓDULOS (pages/trilha.html)
-   Carregado DEPOIS do style.css. A página abre dentro do
-   iframe da home, então o fundo estrelado vem da home.
+   TRILHA DO CURSO (pages/trilha.html), tela cheia
+   Carregado DEPOIS do style.css (fundo estrelado da classe .body).
+
+   Layout:
+     [ cabeçalho (fixo) ................ ]  [ chat do curso        ]
+     [ mapa em zigue-zague ............. ]  [ Galea Code (opcional) ]
+     [ ................................. ]  [ conquistas           ]
+   Só o cabeçalho fica fixo ao rolar. As cores do curso vêm do script/trilha.js:
+   --tema-claro (aula atual) e --tema-bloqueado (aulas trancadas).
 
    Como o zigue-zague funciona (sem JavaScript):
    - Cada <li> tem a altura de um "passo" (--passo-y).
-   - A posição horizontal do módulo vem da ORDEM do <li>,
+   - A posição horizontal do círculo vem da ORDEM do <li>,
      num ciclo de 4: centro, esquerda, centro, direita.
    - Cada <li> (menos o primeiro) desenha, com ::before, uma
      barra que vai do centro do seu círculo até o centro do
@@ -19,40 +24,8 @@
    cor é definida direto no elemento que queremos pintar.
    ===================================================== */
 
-/* Mapa (esquerda) + cartão do chat (direita). As cores do curso vêm do script/trilha.js:
-   --tema-claro (aula atual) e --tema-bloqueado (aulas trancadas). Os valores abaixo são os da Física. */
-.trilha-layout {
-    --tema-claro: var(--cor3);
-    --tema-bloqueado: #b8650f;
-    --escuro: #1e003f;
-    --texto-suave: rgba(255, 255, 255, 0.78);
-
-    display: flex;
-    align-items: flex-start;
-    gap: 2rem;
-}
-
-.trilha-pagina {
-    /* Medidas do mapa: mude aqui e tudo se reajusta */
-    --no: 78px;          /* diâmetro do círculo */
-    --passo-x: 112px;    /* quanto o zigue-zague anda para o lado */
-    --passo-y: 104px;    /* distância vertical entre um módulo e o próximo */
-    --cx: 30%;           /* onde fica a coluna central do mapa */
-
-    --linha: #fff4dc;
-    --sucesso: #2ecc71;
-    --bloqueado: var(--tema-bloqueado);
-    --escuro: #1e003f;
-    --texto-suave: rgba(255, 255, 255, 0.78);
-
-    flex: 1 1 520px;
-    min-width: 0;
-    max-width: 760px;
-}
-
 body {
     margin: 0;
-    padding: 0.5rem 1.25rem 0;
 }
 
 .sr-only {
@@ -67,56 +40,165 @@ body {
     border: 0;
 }
 
-/* ---------- Faixa do topo (fica visível ao rolar) ---------- */
+/* ---------- Estrutura da tela ---------- */
+.trilha-layout {
+    /* cores (os valores abaixo são os da Física) */
+    --tema-claro: var(--cor3);
+    --tema-bloqueado: #b8650f;
+    --escuro: #1e003f;
+    --texto-suave: rgba(255, 255, 255, 0.78);
+    --painel: rgba(52, 16, 100, 0.88);        /* fundo dos painéis */
+    --painel-borda: rgba(255, 255, 255, 0.22);
+    --laranja: var(--cor4);
+    --altura-topo: clamp(84px, 6.4vw, 118px); /* usada para encaixar os painéis fixos abaixo do cabeçalho */
+
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) clamp(290px, 21.5vw, 420px);
+    column-gap: clamp(1.5rem, 5vw, 7rem);
+    align-items: start;
+    min-height: 100vh;
+    box-sizing: border-box;
+    padding: clamp(0.75rem, 3vh, 3.5rem) clamp(1rem, 4vw, 5rem) 6rem clamp(0.75rem, 1.1vw, 1.5rem);
+}
+
+.trilha-principal {
+    min-width: 0;
+}
+
+/* ---------- Cabeçalho (fixo no topo ao rolar) ---------- */
 .trilha-topo {
     position: sticky;
-    top: 0.5rem;
-    z-index: 5;
+    top: 0.75rem;
+    z-index: 6;
     display: flex;
-    flex-wrap: wrap;
     align-items: center;
-    gap: 0.6rem 1.25rem;
-    padding: 0.75rem 1.1rem;
-    border: 2px solid var(--cor4);
-    border-radius: 14px;
-    background-color: rgba(30, 0, 63, 0.82);
+    gap: 0.75rem clamp(1rem, 2.6vw, 3.2rem);
+    min-height: var(--altura-topo);
+    box-sizing: border-box;
+    padding: 0.6rem clamp(1rem, 2vw, 2.2rem);
+    border: 3px solid var(--laranja);
+    border-radius: 24px;
+    background-color: rgba(30, 0, 63, 0.92);
+    -webkit-backdrop-filter: blur(6px);
     backdrop-filter: blur(6px);
 }
 
 .trilha-voltar {
     display: inline-flex;
     align-items: center;
-    gap: 0.3rem;
-    font-size: 0.9rem;
+    gap: 0.4rem;
+    font-size: clamp(1rem, 1.25vw, 1.45rem);
     text-decoration: none;
 }
 
 .trilha-voltar .material-symbols-outlined {
-    font-size: 1.3rem;
-    color: var(--cor4);
+    font-size: 1.6em;
 }
 
 .trilha-voltar:hover {
     text-decoration: underline;
-    text-underline-offset: 4px;
+    text-underline-offset: 5px;
+}
+
+.trilha-curso-bloco {
+    display: flex;
+    align-items: center;
+    gap: clamp(0.7rem, 1.2vw, 1.3rem);
+    min-width: 0;
+}
+
+.trilha-curso-icone {
+    flex: none;
+    width: clamp(44px, 3.6vw, 68px);
+    height: clamp(44px, 3.6vw, 68px);
+    border-radius: 50%;
+    object-fit: cover;
+    box-shadow: 0 0 0 2px var(--tema-claro);
+}
+
+.trilha-titulo {
+    min-width: 0;
+}
+
+.trilha-modulo {
+    margin: 0;
+    font-size: clamp(0.8rem, 0.9vw, 1.05rem);
+    color: var(--texto-suave);
 }
 
 .trilha-titulo h1 {
     margin: 0;
-    font-size: 1.2rem;
-    line-height: 1.2;
+    font-size: clamp(1.35rem, 2.15vw, 2.5rem);
+    line-height: 1.1;
+    overflow-wrap: anywhere;
 }
 
-.trilha-titulo p {
-    margin: 0.15rem 0 0;
-    font-size: 0.85rem;
-    color: var(--texto-suave);
+/* ---------- Botões "Adicionar módulo" (bloqueados por enquanto) ---------- */
+.trilha-novo-modulo {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.6rem 1.1rem;
+    border: 2px dashed rgba(255, 255, 255, 0.55);
+    border-radius: 999px;
+    background-color: rgba(255, 255, 255, 0.06);
+    font-size: clamp(0.85rem, 0.95vw, 1.1rem);
+    font-weight: 700;
+    color: rgba(255, 255, 255, 0.82);
+    opacity: 0.8;
+    cursor: not-allowed;
+}
+
+.trilha-topo .trilha-novo-modulo {
+    margin-left: auto;
+}
+
+.trilha-novo-modulo .material-symbols-outlined {
+    font-size: 1.35em;
+    color: rgba(255, 255, 255, 0.82);
+}
+
+.trilha-novo-modulo-tag {
+    padding: 0.1rem 0.55rem;
+    border-radius: 999px;
+    background-color: rgba(255, 255, 255, 0.16);
+    font-size: 0.78em;
+    font-weight: 400;
+    color: #fff;
+}
+
+/* ---------- Corpo: o mapa ---------- */
+.trilha-corpo {
+    margin-top: 1.25rem;
+}
+
+/* ---------- Painel de conquistas (cartão na coluna da direita, abaixo do chat e do Galea Code) ---------- */
+.trilha-conquistas {
+    flex: none;
+    box-sizing: border-box;
+    padding: clamp(1rem, 1.5vw, 1.8rem);
+    border: 3px solid var(--painel-borda);
+    border-radius: 28px;
+    background-color: var(--painel);
+}
+
+.trilha-conquistas h2 {
+    margin: 0;
+    text-align: center;
+    font-size: clamp(1.3rem, 1.7vw, 2rem);
+}
+
+.trilha-percentual {
+    margin: 0.7rem 0 0.5rem;
+    text-align: center;
+    font-size: clamp(2.6rem, 4.2vw, 5rem);
+    font-weight: 700;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
 }
 
 .trilha-barra {
-    width: 130px;
-    height: 8px;
-    margin-left: auto;
+    height: 10px;
     border-radius: 999px;
     background-color: var(--cor1);
     overflow: hidden;
@@ -131,23 +213,92 @@ body {
     transition: width 0.6s ease;
 }
 
+.trilha-contagem {
+    margin: 0.6rem 0 0;
+    text-align: center;
+    font-size: clamp(0.8rem, 0.9vw, 1rem);
+    color: var(--texto-suave);
+}
+
+.trilha-trofeus {
+    display: flex;
+    flex-direction: column;
+    gap: clamp(0.5rem, 1.2vh, 0.9rem);
+    margin: clamp(1rem, 2.2vh, 1.6rem) 0 0;
+    padding: 0;
+    list-style: none;
+}
+
+.trofeu {
+    display: flex;
+    align-items: center;
+    gap: 0.9rem;
+}
+
+.trofeu .material-symbols-outlined {
+    flex: none;
+    font-size: clamp(1.8rem, 2.2vw, 2.6rem);
+}
+
+.trofeu-nome {
+    font-size: clamp(0.95rem, 1.05vw, 1.2rem);
+    line-height: 1.2;
+}
+
+.trofeu-status {
+    font-size: 0.85em;
+    color: var(--texto-suave);
+}
+
+/* cores por nível (as mesmas do Perfil) */
+.trofeu-platina .material-symbols-outlined { color: #e6e6f2; }
+.trofeu-ouro    .material-symbols-outlined { color: var(--cor3); }
+.trofeu-prata   .material-symbols-outlined { color: #a9aebb; }
+.trofeu-bronze  .material-symbols-outlined { color: #b8733a; }
+
+/* troféu ainda escondido: ícone e nome apagados */
+.trofeu-oculto .material-symbols-outlined {
+    opacity: 0.5;
+}
+
+.trofeu-oculto .trofeu-nome {
+    color: var(--texto-suave);
+    font-weight: 700;
+}
+
+/* ---------- O mapa ---------- */
+.trilha-pagina {
+    /* Medidas do mapa: mude aqui e tudo se reajusta */
+    --no: clamp(78px, 6.2vw, 120px);        /* diâmetro do círculo */
+    --passo-x: calc(var(--no) * 1.5);       /* quanto o zigue-zague anda para o lado */
+    --passo-y: calc(var(--no) * 1.55);      /* distância vertical entre uma aula e a próxima */
+    --cx: max(calc(var(--passo-x) + var(--no) / 2 + 1rem), 30%);  /* coluna central do mapa (nunca corta o círculo da esquerda) */
+    --espessura-linha: clamp(8px, 0.7vw, 13px);
+
+    --linha: #fff4dc;
+    --sucesso: #2ecc71;
+    --bloqueado: var(--tema-bloqueado);
+
+    min-width: 0;
+}
+
 .trilha-voltar:focus-visible,
-.modulo-botao:focus-visible {
+.modulo-botao:focus-visible,
+.trilha-avatar:focus-visible {
     outline: 3px solid var(--cor3);
     outline-offset: 4px;
 }
 
-/* ---------- O mapa ---------- */
 .trilha {
     position: relative;
     isolation: isolate; /* linhas (z 0) ficam sempre atrás dos círculos (z 1) */
     margin: 0;
-    padding: 1.75rem 0 3rem;
+    padding: 1.5rem 0 1rem;
     list-style: none;
 }
 
 .modulo {
-    --dx: 0px; /* deslocamento horizontal deste módulo em relação à coluna central */
+    --dx: 0px; /* deslocamento horizontal deste círculo em relação à coluna central */
     /* para onde a linha aponta: do círculo atual para o anterior (cima e para a direita) */
     --ang: atan2(calc(var(--passo-y) * -1), var(--passo-x));
 
@@ -159,13 +310,13 @@ body {
 .modulo:nth-child(4n + 2) { --dx: calc(var(--passo-x) * -1); }
 .modulo:nth-child(4n + 4) { --dx: var(--passo-x); }
 
-/* quando o módulo anterior está à ESQUERDA, a linha aponta para cima e para a esquerda */
+/* quando o círculo anterior está à ESQUERDA, a linha aponta para cima e para a esquerda */
 .modulo:nth-child(4n + 3),
 .modulo:nth-child(4n + 4) {
     --ang: atan2(calc(var(--passo-y) * -1), calc(var(--passo-x) * -1));
 }
 
-/* Linha de ligação com o módulo anterior */
+/* Linha de ligação com o círculo anterior */
 .modulo::before {
     content: "";
     position: absolute;
@@ -173,9 +324,9 @@ body {
     top: 50%;
     z-index: 0;
     width: hypot(var(--passo-x), var(--passo-y));
-    height: 10px;
-    margin-top: -5px;
-    border-radius: 5px;
+    height: var(--espessura-linha);
+    margin-top: calc(var(--espessura-linha) / -2);
+    border-radius: 999px;
     background-color: var(--linha);
     transform-origin: 0 50%;
     transform: rotate(var(--ang));
@@ -226,19 +377,19 @@ body {
 }
 
 .modulo-no .material-symbols-outlined {
-    font-size: 2.4rem;
+    font-size: calc(var(--no) * 0.4);
 }
 
-/* ---------- Rótulo (título do módulo) ---------- */
+/* ---------- Rótulo (título da aula) ---------- */
 .modulo-rotulo {
     position: absolute;
     left: calc(100% + 18px);
     top: 50%;
     width: max-content;
-    max-width: 280px;
+    max-width: clamp(220px, 17vw, 330px);
     transform: translateY(-50%);
     text-align: left;
-    font-size: 1.05rem;
+    font-size: clamp(1rem, 1.1vw, 1.3rem);
     line-height: 1.25;
     color: var(--texto-suave);
 }
@@ -263,24 +414,41 @@ body {
     color: var(--escuro);
 }
 
-/* O título do módulo atual vira um cartão amarelo com uma "pontinha" */
+/* A aula atual vira um cartão grande, com uma "pontinha" apontando para o círculo */
 .modulo-atual .modulo-rotulo {
-    min-width: 240px;
-    padding: 1.1rem 1.6rem;
-    border-radius: 14px;
+    min-width: clamp(240px, 23vw, 440px);
+    max-width: clamp(260px, 26vw, 470px);
+    padding: clamp(1rem, 1.5vw, 1.7rem) clamp(1.2rem, 1.9vw, 2.1rem);
+    border: 3px solid color-mix(in srgb, var(--tema-claro) 55%, #fff);
+    border-radius: 24px;
     background-color: var(--tema-claro);
     box-shadow: 0 6px 16px rgba(0, 0, 0, 0.3);
     font-weight: 700;
     color: var(--escuro);
 }
 
+.modulo-titulo {
+    display: block;
+    font-size: clamp(1.1rem, 1.6vw, 1.85rem);
+    line-height: 1.15;
+}
+
+.modulo-detalhe {
+    display: block;
+    margin-top: 0.45rem;
+    font-size: clamp(0.85rem, 0.95vw, 1.1rem);
+    font-weight: 400;
+    line-height: 1.35;
+    color: var(--escuro);
+}
+
 .modulo-atual .modulo-rotulo::before {
     content: "";
     position: absolute;
-    left: -7px;
+    left: -10px;
     top: 50%;
-    width: 16px;
-    height: 16px;
+    width: 18px;
+    height: 18px;
     border-radius: 3px;
     background-color: var(--tema-claro);
     transform: translateY(-50%) rotate(45deg);
@@ -295,7 +463,7 @@ body {
     color: #fff;
 }
 
-/* ---------- Interação (só nos módulos liberados) ---------- */
+/* ---------- Interação (só nas aulas liberadas) ---------- */
 .modulo-concluido .modulo-botao:hover .modulo-no,
 .modulo-atual .modulo-botao:hover .modulo-no {
     transform: scale(1.07);
@@ -304,6 +472,125 @@ body {
 .modulo-concluido .modulo-botao:active .modulo-no,
 .modulo-atual .modulo-botao:active .modulo-no {
     transform: scale(0.97);
+}
+
+/* ---------- Fim do mapa: botão de novo módulo (bloqueado) ---------- */
+.trilha-fim {
+    padding: 0.5rem 0 3rem var(--cx);   /* centralizado na coluna do meio do mapa */
+}
+
+.trilha-novo-modulo-fim {
+    transform: translateX(-50%);
+    padding: 0.8rem 1.4rem;
+}
+
+/* ---------- Coluna da direita: chat, Galea Code e conquistas ----------
+   Rola junto com a página (não é fixa): com os três cartões ela pode ficar mais alta
+   que a tela, e uma coluna fixa esconderia o fim das conquistas. */
+.trilha-lateral {
+    display: flex;
+    flex-direction: column;
+    gap: clamp(1rem, 2.4vh, 1.8rem);
+    padding-bottom: 6rem;   /* folga: a foto de perfil fica no canto */
+}
+
+.trilha-chat,
+.trilha-codelab-card {
+    box-sizing: border-box;
+    padding: clamp(1.1rem, 1.7vw, 2rem);
+    border-radius: 28px;
+}
+
+.trilha-chat {
+    border: 3px solid var(--painel-borda);
+    background-color: var(--painel);
+}
+
+.trilha-chat h2,
+.trilha-codelab-card h2 {
+    margin: 0 0 0.8rem;
+    font-size: clamp(1.25rem, 1.7vw, 2rem);
+    line-height: 1.15;
+}
+
+.trilha-chat p {
+    margin: 0 0 1.2rem;
+    font-size: clamp(0.9rem, 1vw, 1.15rem);
+    line-height: 1.45;
+}
+
+.trilha-chat-botao,
+.btn-codelab-abrir {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    box-sizing: border-box;
+    width: 100%;
+    min-height: clamp(46px, 3.6vw, 64px);
+    padding: 0.5rem 1rem;
+    border: 0;
+    border-radius: 999px;
+    font-size: clamp(1rem, 1.3vw, 1.45rem);
+    font-weight: 700;
+    color: #fff;
+    text-decoration: none;
+    cursor: pointer;
+    transition: filter 0.2s ease;
+}
+
+.trilha-chat-botao {
+    background-color: #7b2ae0;
+}
+
+.trilha-chat-botao .material-symbols-outlined {
+    font-size: 1.3em;
+    color: #fff;
+}
+
+.trilha-chat-botao:hover,
+.btn-codelab-abrir:hover {
+    filter: brightness(1.15);
+}
+
+.trilha-chat-botao:focus-visible,
+.btn-codelab-abrir:focus-visible {
+    outline: 3px solid #fff;
+    outline-offset: 3px;
+}
+
+.trilha-codelab-card {
+    border: 3px solid #3b5bdb;
+    background-color: rgba(20, 24, 100, 0.9);
+}
+
+.trilha-codelab-card[hidden] {
+    display: none;
+}
+
+.btn-codelab-abrir {
+    background-color: #1f5fd6;
+}
+
+/* ---------- Foto de perfil no canto ---------- */
+.trilha-avatar {
+    position: fixed;
+    right: clamp(1rem, 1.8vw, 2.2rem);
+    bottom: clamp(0.8rem, 1.6vw, 1.8rem);
+    z-index: 20;
+    width: clamp(56px, 4.4vw, 86px);
+    aspect-ratio: 1;
+    border: 2px solid rgba(255, 255, 255, 0.4);
+    border-radius: 50%;
+    overflow: hidden;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
+}
+
+.trilha-avatar img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
 }
 
 /* ---------- Animações (só para quem não pediu menos movimento) ----------
@@ -318,7 +605,7 @@ body {
     to   { opacity: 1; transform: scale(1); }
 }
 
-/* o anel do módulo atual "pulsa" 3 vezes e depois fica parado */
+/* o anel da aula atual "pulsa" 3 vezes e depois fica parado */
 @keyframes trilha-halo {
     from { box-shadow: 0 0 0 8px color-mix(in srgb, var(--tema-claro) 50%, transparent), 0 6px 14px rgba(0, 0, 0, 0.35); }
     to   { box-shadow: 0 0 0 22px color-mix(in srgb, var(--tema-claro) 0%, transparent), 0 6px 14px rgba(0, 0, 0, 0.35); }
@@ -344,138 +631,87 @@ body {
 @media (prefers-reduced-motion: reduce) {
     .modulo-no,
     .trilha-barra-preenchimento,
-    .trilha-chat-botao {
+    .trilha-chat-botao,
+    .btn-codelab-abrir {
         transition: none;
     }
 }
 
-/* ---------- Cartão do chat do curso (lado direito) ---------- */
-.trilha-chat {
-    position: sticky;
-    top: 0.5rem;
-    flex: 0 0 300px;
-    display: flex;
-    flex-direction: column;
-    gap: 0.8rem;
-    box-sizing: border-box;
-    padding: 1.1rem 1.2rem 1.3rem;
-    border: 2px solid var(--tema-claro);
-    border-radius: 14px;
-    background-color: rgba(30, 0, 63, 0.82);
-    backdrop-filter: blur(6px);
-}
-
-.trilha-chat-icone {
-    display: grid;
-    place-items: center;
-    flex: none;
-    width: 48px;
-    height: 48px;
-    border-radius: 50%;
-    background-color: var(--tema-claro);
-}
-
-.trilha-chat-icone .material-symbols-outlined {
-    font-size: 1.7rem;
-    color: var(--escuro);
-}
-
-.trilha-chat h2 {
-    margin: 0;
-    font-size: 1.15rem;
-}
-
-.trilha-chat p {
-    margin: 0.35rem 0 0;
-    font-size: 0.9rem;
-    line-height: 1.4;
-    color: var(--texto-suave);
-}
-
-.trilha-chat-botao {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 0.4rem;
-    box-sizing: border-box;
-    width: 100%;
-    margin-top: 0.9rem;
-    padding: 0.6rem 1rem;
-    border: 2px solid var(--tema-claro);
-    border-radius: 999px;
-    background-color: var(--tema-claro);
-    color: var(--escuro);
-    font-size: 0.95rem;
-    font-weight: 700;
-    cursor: pointer;
-    transition: border-color 0.2s ease;
-}
-
-.trilha-chat-botao .material-symbols-outlined {
-    font-size: 1.3rem;
-    color: var(--escuro);
-}
-
-.trilha-chat-botao:hover {
-    border-color: #fff;
-}
-
-.trilha-chat-botao:focus-visible {
-    outline: 3px solid #fff;
-    outline-offset: 3px;
-}
-
-/* ---------- Pouco espaço (o @media mede a largura do iframe): o cartão vai para cima do mapa ---------- */
-@media (max-width: 1080px) {
+/* ---------- Pouco espaço: tudo em uma coluna ----------
+   Ordem: cabeçalho, chat/Galea Code, conquistas, mapa.
+   (O cabeçalho deixa de ficar fixo, porque vira item direto da grade.) */
+@media (max-width: 1100px) {
     .trilha-layout {
-        flex-direction: column;
-        align-items: stretch;
-        gap: 0.75rem;
+        grid-template-columns: minmax(0, 1fr);
+        row-gap: 1rem;
+        padding-right: clamp(0.75rem, 3vw, 2rem);
     }
 
-    .trilha-pagina {
-        flex: none;
-        width: 100%;
+    .trilha-principal {
+        display: contents;
     }
 
-    .trilha-chat {
+    .trilha-topo {
         position: static;
-        order: -1;
-        flex: none;
-        flex-direction: row;
-        align-items: center;
-        gap: 1rem;
-        padding: 0.8rem 1.1rem;
+        flex-wrap: wrap;
     }
 
-    .trilha-chat-corpo {
-        flex: 1;
-        min-width: 0;
+    .trilha-lateral {
+        order: 1;
+        padding-bottom: 0;
     }
 
-    .trilha-chat-botao {
-        width: auto;
-        margin-top: 0.6rem;
+    .trilha-corpo {
+        order: 2;
+        grid-template-columns: minmax(0, 1fr);
+        margin-top: 0;
+    }
+
+    .trilha-trofeus {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
     }
 }
 
-/* ---------- Telas estreitas (o @media mede a largura do iframe) ---------- */
+/* ---------- Telas estreitas ---------- */
 @media (max-width: 640px) {
     .trilha-pagina {
-        --no: 66px;
-        --passo-x: 72px;
-        --passo-y: 96px;
-        --cx: 26%;
+        --no: 58px;
+        --passo-x: 54px;
+        --passo-y: 88px;
+        --cx: calc(var(--passo-x) + var(--no) / 2 + 0.6rem);
     }
 
+    /* os rótulos do lado direito não podem passar da borda da tela */
     .modulo-rotulo {
-        max-width: 190px;
-        font-size: 0.95rem;
+        left: calc(100% + 12px);
+        max-width: 150px;
+        font-size: 0.9rem;
     }
 
     .modulo-atual .modulo-rotulo {
         min-width: 0;
-        padding: 0.8rem 1rem;
+        max-width: 130px;
+        padding: 0.7rem 0.85rem;
+    }
+
+    .modulo-titulo {
+        font-size: 1rem;
+    }
+
+    .trilha-topo .trilha-novo-modulo {
+        margin-left: 0;
+    }
+
+    /* o botão do fim do mapa fica centralizado na tela */
+    .trilha-fim {
+        display: flex;
+        justify-content: center;
+        padding-left: 0;
+    }
+
+    .trilha-novo-modulo-fim {
+        transform: none;
     }
 }
 
@@ -759,8 +995,9 @@ body {
     color: #120022;
 }
 
-/* Modulos bloqueados: cursor e aparencia desabilitada */
+/* Aulas bloqueadas: cursor e aparência desabilitada.
+   Escurece em vez de usar opacity: com transparência, a linha de ligação aparecia através do círculo. */
 .modulo-bloqueado .modulo-botao {
     cursor: not-allowed;
-    opacity: 0.85;
+    filter: brightness(0.9);
 }

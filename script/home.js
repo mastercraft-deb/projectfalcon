@@ -118,21 +118,6 @@
     configurarPausa();
 
     // ---------- Sair da conta ----------
-    function limparSessaoUsuario() {
-        const chavesLimpar = [
-            'galea_usuario', 'galea_token', 'galea_nome_perfil', 'galea_foto_perfil',
-            'galea_foto_perfil_gravada', 'galea_sobre_perfil', 'galea_usuario_xp',
-            'galea_aulas_concluidas', 'galea_meus_cursos'
-        ];
-        chavesLimpar.forEach(c => {
-            try { localStorage.removeItem(c); } catch (e) {}
-        });
-        perfil.id = null;
-        perfil.nome = null;
-        perfil.foto = null;
-        meusCursos = [];
-    }
-
     const dialogoSair = document.getElementById('sair-dialogo');
     document.getElementById('botao-sair').addEventListener('click', () => dialogoSair.showModal());
     document.getElementById('sair-cancelar').addEventListener('click', () => dialogoSair.close());
@@ -143,7 +128,6 @@
         try {
             await fetch('/api/auth/logout', { method: 'POST', credentials: 'include' });
         } catch (e) {}
-        limparSessaoUsuario();
         window.location.href = 'login.html';
     });
 
@@ -400,6 +384,11 @@
             dialogoSair.showModal();
         }
 
+        // o botão "Rever tutorial" das Configurações pediu para abrir o tutorial de boas-vindas
+        if (dados.tipo === 'iniciar-tutorial' && window.GaleaTutorial) {
+            window.GaleaTutorial.iniciar();
+        }
+
         // uma página pediu a lista de cursos atual
         if (dados.tipo === 'pedir-meus-cursos') {
             quadro.contentWindow.postMessage({ tipo: 'meus-cursos', lista: meusCursos }, '*');
@@ -437,13 +426,13 @@
         // uma página (ex.: comunidade) pediu o perfil atual
         if (dados.tipo === 'pedir-perfil') {
             quadro.contentWindow.postMessage(
-                { tipo: 'perfil', id: perfil.id, nome: perfil.nome, foto: perfil.foto }, '*');
+                { tipo: 'perfil', nome: perfil.nome, foto: perfil.foto }, '*');
         }
     });
 
     // ---------- Sincronização de sessão via API (Fase 3) ----------
     // Ao abrir a home, verifica se o usuário está autenticado e sincroniza nome/foto.
-    // Se não estiver autenticado (401), limpa sessão e redireciona ao login.
+    // Se não estiver autenticado (401) ou a API estiver offline, continua com o cache local.
     (async () => {
         try {
             const resp = await fetch('/api/auth/me', { credentials: 'include' });
@@ -451,27 +440,17 @@
                 const dados = await resp.json();
                 const u = dados.usuario;
                 if (u) {
-                    perfil.id = u.id;
                     if (nomeValido(u.nome)) {
                         perfil.nome = u.nome.trim();
-                        try { localStorage.setItem('galea_nome_perfil', perfil.nome); } catch (e) {}
+                        guardarPerfil();
                     }
-                    if (u.foto_de_perfil) {
-                        perfil.foto = u.foto_de_perfil;
-                        try { localStorage.setItem('galea_foto_perfil', perfil.foto); } catch (e) {}
-                        imagemCanto.src = perfil.foto;
-                    } else {
-                        perfil.foto = null;
-                        try { localStorage.removeItem('galea_foto_perfil'); } catch (e) {}
-                        imagemCanto.src = 'images/avatar-default.webp';
-                    }
-                    try { localStorage.setItem('galea_usuario', JSON.stringify(u)); } catch (e) {}
+                    // Foto: a API ainda não serve foto binária; o localStorage continua como fonte
+                    // da imagem local (será integrado na Fase 4 com campo foto na tabela usuarios)
                 }
-            } else if (resp.status === 401) {
-                limparSessaoUsuario();
-                window.location.href = 'login.html';
             }
+            // 401 = não autenticado: segue sem redirecionar (login é opcional para ver cursos)
         } catch (e) {
+            // API offline: segue com dados locais
             console.warn('[Galea] Não foi possível verificar a sessão com o servidor.', e);
         }
     })();
