@@ -26,69 +26,136 @@
     <script src="../script/conteudo-aulas.js" defer></script>
     <script src="../script/gamificacao-engine.js" defer></script>
     <script src="../script/trilha.js" defer></script>
+    <script src="../script/curso-avatar.js" defer></script>
 </head>
 <body class="body">
     <!-- Qual curso abrir vem do endereço: trilha.html?curso=python (sem isso, abre Física) -->
     <div class="trilha-layout" id="trilha-layout">
 
-        <main class="trilha-pagina">
+        <!-- Esquerda e meio: cabeçalho fixo + (conquistas | mapa) -->
+        <div class="trilha-principal">
 
-            <!-- Faixa fixa no topo: mostra onde você está, mesmo rolando o mapa -->
+            <!-- Cabeçalho: continua na tela enquanto o mapa rola -->
             <header class="trilha-topo">
-                <!-- target="_top": a página do curso ocupa a janela inteira, fora do iframe -->
+                <!-- target="_top": a página do curso ocupa a janela inteira -->
                 <a class="trilha-voltar" id="trilha-voltar" href="courses/fisica.html" target="_top">
                     <span class="material-symbols-outlined" aria-hidden="true">arrow_back</span>
-                    Sobre o curso
+                    Voltar
                 </a>
 
-                <div class="trilha-titulo">
-                    <h1 id="trilha-curso">Física – 2026</h1>
-                    <p><span id="trilha-concluidos">0</span> de <span id="trilha-total">0</span> aulas concluídas</p>
+                <div class="trilha-curso-bloco">
+                    <img class="trilha-curso-icone" id="trilha-curso-icone"
+                         src="../images/others/img-cursos/isaac-newton.jpg" alt="" width="64" height="64">
+                    <div class="trilha-titulo">
+                        <p class="trilha-modulo" id="trilha-modulo-rotulo">Módulo 01 de 01</p>
+                        <h1 id="trilha-curso">Física – 2026</h1>
+                    </div>
                 </div>
+
+                <!-- BLOQUEADO por enquanto. Para liberar: tire o aria-disabled e ligue um clique no script. -->
+                <button type="button" class="trilha-novo-modulo" id="trilha-novo-modulo-topo"
+                        aria-disabled="true" aria-describedby="trilha-novo-modulo-aviso">
+                    <span class="material-symbols-outlined" aria-hidden="true">lock</span>
+                    Adicionar módulo
+                    <span class="trilha-novo-modulo-tag">Em breve</span>
+                </button>
+                <span class="sr-only" id="trilha-novo-modulo-aviso">Recurso ainda indisponível: será liberado em breve.</span>
+            </header>
+
+            <div class="trilha-corpo">
+                <main class="trilha-pagina">
+                    <!--
+                        O mapa. Cada <li> é uma aula e é criado pelo script/trilha.js a partir de
+                        script/trilhas.js (uma aula = um círculo). Cada <li> tem UM destes estados (classe):
+                          modulo-concluido  -> já terminada   (verde, ícone de check)
+                          modulo-atual      -> a próxima aula (cor do curso, com o cartão de título)
+                          modulo-bloqueado  -> ainda não liberada (cor escura do curso, cadeado)
+                        A posição em zigue-zague e as linhas de ligação são feitas só pelo CSS
+                        (por ordem do <li>), então basta incluir ou remover itens da lista.
+                        Quantas aulas já estão concluídas vem do progresso do curso em "Meus cursos".
+                    -->
+                    <ol class="trilha" id="trilha" aria-label="Aulas do curso"></ol>
+
+                    <!-- Fim do mapa: botão para adicionar um novo módulo. BLOQUEADO por enquanto.
+                         Fica FORA do <ol> porque o script refaz a lista inteira a cada atualização. -->
+                    <div class="trilha-fim">
+                        <button type="button" class="trilha-novo-modulo trilha-novo-modulo-fim" id="trilha-novo-modulo-fim"
+                                aria-disabled="true" aria-describedby="trilha-novo-modulo-aviso">
+                            <span class="material-symbols-outlined" aria-hidden="true">lock</span>
+                            Adicionar módulo
+                            <span class="trilha-novo-modulo-tag">Em breve</span>
+                        </button>
+                    </div>
+                </main>
+            </div>
+        </div>
+
+        <!-- Direita: chat do curso, atalho para o Galea Code (só nos cursos de código) e conquistas -->
+        <aside class="trilha-lateral" aria-label="Chat, ferramentas e conquistas do curso">
+            <section class="trilha-chat" aria-labelledby="trilha-chat-titulo">
+                <h2 id="trilha-chat-titulo">Chat do curso</h2>
+                <p id="trilha-chat-texto"></p>
+                <button type="button" class="trilha-chat-botao" id="trilha-chat-botao"></button>
+            </section>
+
+            <!-- Só aparece em Python e Programação web (o trilha.js liga e desliga) -->
+            <section class="trilha-codelab-card" id="trilha-codelab-card" aria-labelledby="trilha-codelab-titulo" hidden>
+                <h2 id="trilha-codelab-titulo">Galea Code disponível</h2>
+                <a href="playground.html" class="btn-codelab-abrir">Abrir Code</a>
+            </section>
+
+            <!-- Conquistas do curso. A porcentagem e a barra são calculadas pelo trilha.js;
+                 a lista de troféus é de exemplo (depois virá do banco de dados). -->
+            <section class="trilha-conquistas" aria-labelledby="trilha-conquistas-titulo">
+                <h2 id="trilha-conquistas-titulo">Conquistas</h2>
+
+                <p class="trilha-percentual" aria-hidden="true"><span id="trilha-percentual">0</span>%</p>
 
                 <!-- A largura do preenchimento vem da variável --progresso -->
                 <div class="trilha-barra" id="trilha-barra" role="progressbar" aria-label="Progresso no curso"
                      aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" style="--progresso: 0%;">
                     <span class="trilha-barra-preenchimento"></span>
                 </div>
-            </header>
+                <p class="trilha-contagem"><span id="trilha-concluidos">0</span> de <span id="trilha-total">0</span> aulas concluídas</p>
 
-            <!--
-                O mapa. Cada <li> é uma aula e é criado pelo script/trilha.js a partir de
-                script/trilhas.js (uma aula = um círculo). Cada <li> tem UM destes estados (classe):
-                  modulo-concluido  -> já terminada   (verde, ícone de check)
-                  modulo-atual      -> a próxima aula (cor do curso, com o cartão de título)
-                  modulo-bloqueado  -> ainda não liberada (cor escura do curso, cadeado)
-                A posição em zigue-zague e as linhas de ligação são feitas só pelo CSS
-                (por ordem do <li>), então basta incluir ou remover itens da lista.
-                Quantas aulas já estão concluídas vem do progresso do curso em "Meus cursos".
-            -->
-            <ol class="trilha" id="trilha" aria-label="Aulas do curso"></ol>
-        </main>
-
-        <!-- Lado direito: entrada direta para o chat deste curso e atalho para o Code Lab -->
-        <aside class="trilha-chat" aria-labelledby="trilha-chat-titulo">
-            <span class="trilha-chat-icone" aria-hidden="true">
-                <span class="material-symbols-outlined">forum</span>
-            </span>
-            <div class="trilha-chat-corpo">
-                <h2 id="trilha-chat-titulo">Chat do curso</h2>
-                <p id="trilha-chat-texto"></p>
-                <button type="button" class="trilha-chat-botao" id="trilha-chat-botao"></button>
-            </div>
-
-            <!-- Atalho interativo para testar códigos no Galea Code -->
-            <div class="trilha-codelab-card" id="trilha-codelab-card" style="margin-top: 1.2rem; padding: 1rem; background: rgba(56, 189, 248, 0.08); border: 1px solid rgba(56, 189, 248, 0.3); border-radius: 12px; text-align: center;">
-                <span class="material-symbols-outlined" style="font-size: 28px; color: #38bdf8;">terminal</span>
-                <h3 style="font-size: 0.95rem; margin: 0.4rem 0 0.2rem 0; color: #fff;">Galea Code</h3>
-                <p style="font-size: 0.78rem; color: rgba(255,255,255,0.7); margin-bottom: 0.8rem;">Pratique seus códigos em tempo real em um mini editor interativo!</p>
-                <a href="playground.html" target="_self" class="btn-codelab-abrir" style="display: inline-flex; align-items: center; gap: 6px; padding: 6px 14px; background: #38bdf8; color: #0b0217; text-decoration: none; border-radius: 999px; font-size: 0.82rem; font-weight: 700;">
-                    <span class="material-symbols-outlined" style="font-size: 16px;">code</span>
-                    Abrir Galea Code
-                </a>
-            </div>
+                <ul class="trilha-trofeus" aria-label="Troféus do curso">
+                    <li class="trofeu trofeu-platina trofeu-oculto">
+                        <span class="material-symbols-outlined" aria-hidden="true">emoji_events</span>
+                        <span class="trofeu-nome">Oculto<span class="sr-only"> (troféu de platina)</span></span>
+                    </li>
+                    <li class="trofeu trofeu-ouro trofeu-oculto">
+                        <span class="material-symbols-outlined" aria-hidden="true">emoji_events</span>
+                        <span class="trofeu-nome">Oculto<span class="sr-only"> (troféu de ouro)</span></span>
+                    </li>
+                    <li class="trofeu trofeu-ouro trofeu-oculto">
+                        <span class="material-symbols-outlined" aria-hidden="true">emoji_events</span>
+                        <span class="trofeu-nome">Oculto<span class="sr-only"> (troféu de ouro)</span></span>
+                    </li>
+                    <li class="trofeu trofeu-prata trofeu-oculto">
+                        <span class="material-symbols-outlined" aria-hidden="true">emoji_events</span>
+                        <span class="trofeu-nome">Oculto<span class="sr-only"> (troféu de prata)</span></span>
+                    </li>
+                    <li class="trofeu trofeu-prata trofeu-oculto">
+                        <span class="material-symbols-outlined" aria-hidden="true">emoji_events</span>
+                        <span class="trofeu-nome">Oculto<span class="sr-only"> (troféu de prata)</span></span>
+                    </li>
+                    <li class="trofeu trofeu-bronze trofeu-oculto">
+                        <span class="material-symbols-outlined" aria-hidden="true">emoji_events</span>
+                        <span class="trofeu-nome">Oculto<span class="sr-only"> (troféu de bronze)</span></span>
+                    </li>
+                    <li class="trofeu trofeu-bronze trofeu-conquistado">
+                        <span class="material-symbols-outlined" aria-hidden="true">emoji_events</span>
+                        <span class="trofeu-nome">Bem-vindo <span class="trofeu-status">(Concluído)</span><span class="sr-only"> (troféu de bronze)</span></span>
+                    </li>
+                </ul>
+            </section>
         </aside>
     </div>
+
+    <!-- Foto de perfil no canto (atalho para o Perfil); curso-avatar.js troca pela foto escolhida -->
+    <a class="avatar trilha-avatar" href="../home.html#perfil" aria-label="Meu perfil">
+        <img src="../images/avatar-default.webp" alt="">
+    </a>
 
     <!-- Janela de execução de aula (Player de lição) -->
     <dialog class="licao-dialogo" id="licao-dialogo" aria-labelledby="licao-titulo">

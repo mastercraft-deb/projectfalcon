@@ -28,6 +28,9 @@
     const concluidosEl = document.getElementById('trilha-concluidos');
     const totalEl = document.getElementById('trilha-total');
     const barra = document.getElementById('trilha-barra');
+    const percentualEl = document.getElementById('trilha-percentual');
+    const moduloRotulo = document.getElementById('trilha-modulo-rotulo');
+    const cursoIcone = document.getElementById('trilha-curso-icone');
     const chatTitulo = document.getElementById('trilha-chat-titulo');
     const chatTexto = document.getElementById('trilha-chat-texto');
     const chatBotao = document.getElementById('trilha-chat-botao');
@@ -66,23 +69,27 @@
     voltar.href = curso.pagina;
     chatTitulo.textContent = 'Chat de ' + curso.nome;
 
-    // O Code Lab de testes de código só fica visível nos cursos de Python e Programação Web
+    // Cabeçalho: miniatura do curso e "Módulo X de Y".
+    // Hoje cada curso tem um único módulo (a trilha inteira). Quando os botões "Adicionar módulo"
+    // (bloqueados por enquanto) forem liberados, estes dois números passam a vir dos dados do curso.
+    const MODULO_ATUAL = 1;
+    const MODULOS_TOTAL = 1;
+    if (cursoIcone && curso.imagem) cursoIcone.src = '../' + curso.imagem;
+    if (moduloRotulo) {
+        moduloRotulo.textContent = 'Módulo ' + String(MODULO_ATUAL).padStart(2, '0')
+            + ' de ' + String(MODULOS_TOTAL).padStart(2, '0');
+    }
+
+    // O cartão do Galea Code só fica visível nos cursos de Python e Programação Web
     const cardCodeLab = document.getElementById('trilha-codelab-card');
     if (cardCodeLab) {
         const cursosComCodigo = ['python', 'web'];
-        if (cursosComCodigo.includes(cursoId)) {
-            cardCodeLab.hidden = false;
-            cardCodeLab.style.display = 'block';
+        cardCodeLab.hidden = !cursosComCodigo.includes(cursoId);
 
-            // Ajusta o link para abrir com o modo certo (Python ou Web)
-            const btnPlayground = cardCodeLab.querySelector('.btn-codelab-abrir');
-            if (btnPlayground) {
-                btnPlayground.href = `playground.html?modo=${cursoId}`;
-                btnPlayground.innerHTML = `<span class="material-symbols-outlined" style="font-size: 16px;">code</span> Abrir Code Lab (${cursoId === 'web' ? 'HTML/CSS/JS' : 'Python'})`;
-            }
-        } else {
-            cardCodeLab.hidden = true;
-            cardCodeLab.style.display = 'none';
+        // Abre o editor já no modo certo (Python ou Web)
+        const btnPlayground = cardCodeLab.querySelector('.btn-codelab-abrir');
+        if (btnPlayground && !cardCodeLab.hidden) {
+            btnPlayground.href = `playground.html?modo=${cursoId}`;
         }
     }
 
@@ -495,7 +502,20 @@
 
         const rotulo = document.createElement('span');
         rotulo.className = 'modulo-rotulo';
-        rotulo.textContent = (indice + 1) + ' – ' + nomeAula;
+        if (estado === 'atual') {
+            // a aula atual ganha um cartão maior: título + uma linha de apoio
+            const tituloAula = document.createElement('span');
+            tituloAula.className = 'modulo-titulo';
+            tituloAula.textContent = (indice + 1) + ' – ' + nomeAula;
+
+            const detalhe = document.createElement('span');
+            detalhe.className = 'modulo-detalhe';
+            detalhe.textContent = `Aula ${indice + 1} de ${trilha.aulas.length} · clique para começar`;
+
+            rotulo.append(tituloAula, detalhe);
+        } else {
+            rotulo.textContent = (indice + 1) + ' – ' + nomeAula;
+        }
 
         const leitor = document.createElement('span');
         leitor.className = 'sr-only';
@@ -719,6 +739,7 @@
         const porcentagem = Math.min(100, Math.round((concluidasQtd / total) * 100));
         barra.style.setProperty('--progresso', porcentagem + '%');
         barra.setAttribute('aria-valuenow', porcentagem);
+        if (percentualEl) percentualEl.textContent = porcentagem;
 
         const noMeusCursos = GaleaCursos.estaNosMeus(cursoId);
         atualizarChat(noMeusCursos);
@@ -738,7 +759,7 @@
     function atualizarChat(noMeusCursos) {
         if (noMeusCursos) {
             chatTexto.textContent = 'Converse com quem também está fazendo ' + curso.nome + ': tire dúvidas e responda às mensagens da turma.';
-            chatBotao.replaceChildren(icone('forum'), document.createTextNode('Abrir o chat'));
+            chatBotao.replaceChildren(document.createTextNode('Abrir chat'));
             chatBotao.dataset.acao = 'abrir';
             chatBotao.removeAttribute('aria-disabled');
         } else {
