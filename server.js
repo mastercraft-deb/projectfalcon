@@ -8,6 +8,7 @@ import authRoutes from './src/routes/authRoutes.js';
 import cursosRoutes from './src/routes/cursosRoutes.js';
 import trilhasRoutes from './src/routes/trilhasRoutes.js';
 import progressoRoutes from './src/routes/progressoRoutes.js';
+import professorRoutes from './src/routes/professorRoutes.js';
 import { errorHandler } from './src/middlewares/errorHandler.js';
 import { testarConexao } from './src/db/connection.js';
 
@@ -29,6 +30,7 @@ app.use('/api/auth', authRoutes);
 app.use('/api/cursos', cursosRoutes);
 app.use('/api/trilhas', trilhasRoutes);
 app.use('/api/progresso', progressoRoutes);
+app.use('/api/professor', professorRoutes);
 
 // Bloqueio de segurança: restringe acesso público a arquivos internos e de configuração
 app.use((req, res, next) => {

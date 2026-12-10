@@ -40,6 +40,8 @@
             <button class="botoes" data-menu="comunidade" onclick="alterarLink('pages/community.html')"><span class="material-symbols-outlined" aria-hidden="true">language</span><span class="menu-texto">Comunidade</span></button>
             <button class="botoes" data-menu="perfil" onclick="alterarLink('pages/account.html')"><span class="material-symbols-outlined" aria-hidden="true">account_circle</span><span class="menu-texto">Perfil</span></button>
             <button class="botoes" data-menu="config" onclick="alterarLink('pages/settings.html')"><span class="material-symbols-outlined" aria-hidden="true">settings</span><span class="menu-texto">Configurações</span></button>
+            <!-- Só aparece para professores (mostrado pelo script/home-professor.js) -->
+            <button class="botoes" data-menu="professor" id="menu-professor" style="display:none" onclick="alterarLink('professor.html')"><span class="material-symbols-outlined" aria-hidden="true">school</span><span class="menu-texto">Professor</span></button>
         </nav>
 
         <!-- Rodapé do menu: fica no fim da barra lateral -->
@@ -123,5 +125,6 @@
     <script src="script/home.js"></script>
     <!-- Tutorial de boas-vindas: abre sozinho no primeiro acesso (ou em home.html?tutorial=1) -->
     <script src="script/tutorial.js"></script>
+    <script src="script/home-professor.js"></script>
 </body>
 </html>

@@ -1,5 +1,4 @@
-import pool from '../db/connection.js';
-import { obterAulasConcluidasFallback } from './progressoController.js';
+import db from '../db/connection.js';
 
 // Catálogo base de cursos e trilhas oficiais do Galea (146 aulas catalogadas)
 export const CATALOGO_CURSOS = [
@@ -107,30 +106,30 @@ export const CATALOGO_CURSOS = [
     }
 ];
 
+// XP por aula (regra do servidor): 1ª aula do trio = texto 10, 2ª = vídeo 20, 3ª = gamificada 30
+export function xpDaAula(ordem) {
+    const resto = (ordem + 1) % 3;
+    return resto === 0 ? 30 : (resto === 2 ? 20 : 10);
+}
+
+const xpTotalCatalogo = (c) => c.aulas.reduce((soma, _, i) => soma + xpDaAula(i), 0);
+
+// Lista para o site: os cursos do catálogo + cursos publicados no banco que não estão nele
+// (por exemplo, os criados por professores no painel).
 export async function listarCursos(req, res, next) {
     try {
-        try {
-            // Tenta consultar cursos do MariaDB (tabela curso no schema novo ou cursos no legado)
-            const [linhas] = await pool.execute(
-                'SELECT id, slug, nome, descricao, COALESCE(capa_url, pagina) as imagem, xp_total, total_aulas FROM curso ORDER BY id ASC'
-            );
-            if (linhas.length > 0) {
-                return res.status(200).json(linhas);
-            }
-        } catch (dbErr) {
-            try {
-                const [linhasLegadas] = await pool.execute(
-                    'SELECT id, slug, nome, descricao, imagem, xp_total, total_aulas FROM cursos ORDER BY id ASC'
-                );
-                if (linhasLegadas.length > 0) {
-                    return res.status(200).json(linhasLegadas);
-                }
-            } catch (errLegado) {
-                // Fallback para o catálogo estruturado
-            }
-        }
+        const { rows } = await db.query(`
+            SELECT c.slug, c.nome, c.descricao, c.capa_url,
+                   COUNT(a.id) AS licoes,
+                   CAST(COALESCE(SUM(a.recompensa), 0) AS SIGNED) AS xp
+              FROM curso c
+              LEFT JOIN modulo m ON m.fk_curso_id = c.id
+              LEFT JOIN aula a   ON a.fk_modulo_id = m.id
+             WHERE c.ativo AND c.slug IS NOT NULL
+             GROUP BY c.id, c.slug, c.nome, c.descricao, c.capa_url
+             ORDER BY c.nome`);
 
-        const cursosCompletos = CATALOGO_CURSOS.map(c => ({
+        const lista = CATALOGO_CURSOS.map(c => ({
             id: c.id,
             slug: c.id,
             nome: c.nome,
@@ -138,10 +137,25 @@ export async function listarCursos(req, res, next) {
             imagem: c.imagem,
             pagina: c.pagina,
             total_aulas: c.aulas.length,
-            xp_total: c.aulas.length * 10
+            xp_total: xpTotalCatalogo(c),
         }));
 
-        return res.status(200).json(cursosCompletos);
+        const noCatalogo = new Set(CATALOGO_CURSOS.map(c => c.id));
+        for (const r of rows) {
+            if (noCatalogo.has(r.slug)) continue;
+            lista.push({
+                id: r.slug,
+                slug: r.slug,
+                nome: r.nome,
+                descricao: r.descricao ?? '',
+                imagem: r.capa_url,
+                pagina: `curso-db.html?curso=${encodeURIComponent(r.slug)}`,
+                total_aulas: Number(r.licoes),
+                xp_total: Number(r.xp),
+            });
+        }
+
+        return res.status(200).json(lista);
     } catch (err) {
         next(err);
     }
@@ -151,40 +165,24 @@ export async function obterTrilha(req, res, next) {
     try {
         const { id } = req.params;
         const curso = CATALOGO_CURSOS.find(c => c.id === id);
-
         if (!curso) {
             return res.status(404).json({ erro: 'Trilha ou curso não encontrado.' });
         }
 
-        let aulasConcluidasSet = new Set();
+        const aulasConcluidasSet = new Set();
         const usuarioId = req.usuario?.id;
-
         if (usuarioId) {
-            try {
-                const [progresso] = await pool.execute(
-                    'SELECT aula_ordem FROM progresso WHERE usuario_id = ? AND curso_slug = ?',
-                    [usuarioId, id]
-                );
-                progresso.forEach(p => aulasConcluidasSet.add(p.aula_ordem));
-            } catch (dbErr) {
-                // Fallback em memória caso o MariaDB ainda não esteja conectado ou populado
-                const memAulas = obterAulasConcluidasFallback(usuarioId, id);
-                memAulas.forEach(ordem => aulasConcluidasSet.add(ordem));
-            }
+            const { rows } = await db.query(
+                'SELECT aula_ordem FROM progresso WHERE usuario_id = $1 AND curso_slug = $2',
+                [usuarioId, id]);
+            rows.forEach(p => aulasConcluidasSet.add(p.aula_ordem));
         }
 
         const modulos = curso.aulas.map((titulo, i) => {
             let estado = 'bloqueado';
-            if (aulasConcluidasSet.has(i)) {
-                estado = 'concluido';
-            } else if (i === 0 || aulasConcluidasSet.has(i - 1)) {
-                estado = 'atual';
-            }
-            return {
-                ordem: i,
-                titulo,
-                estado
-            };
+            if (aulasConcluidasSet.has(i)) estado = 'concluido';
+            else if (i === 0 || aulasConcluidasSet.has(i - 1)) estado = 'atual';
+            return { ordem: i, titulo, estado };
         });
 
         return res.status(200).json({
@@ -195,7 +193,7 @@ export async function obterTrilha(req, res, next) {
             total_aulas: curso.aulas.length,
             concluidas_qtd: aulasConcluidasSet.size,
             porcentagem: Math.round((aulasConcluidasSet.size / curso.aulas.length) * 100),
-            modulos
+            modulos,
         });
     } catch (err) {
         next(err);

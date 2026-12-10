@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Teste da API – Galea</title>
+<style>
+  :root { --roxo:#3d348b; --claro:#f4f2fb; --borda:#dcd7f3; --ok:#1b7f3b; --erro:#d32f2f; }
+  body { font-family: system-ui, sans-serif; margin:0; color:#1e003f; background:#fff; }
+  main { max-width: 960px; margin: 0 auto; padding: 24px 16px 64px; }
+  h1 { color: var(--roxo); margin: 0 0 4px; }
+  .sub { color:#555; margin:0 0 20px; }
+  .painel { background: var(--claro); border:1px solid var(--borda); border-radius:10px; padding:12px 16px; margin-bottom:20px; }
+  .req { font-family: ui-monospace, monospace; font-size:.88rem; margin:4px 0; }
+  .ok { color: var(--ok); } .falha { color: var(--erro); }
+  .fatos { display:flex; flex-wrap:wrap; gap:8px; margin:12px 0; }
+  .fato { background: var(--claro); border:1px solid var(--borda); border-radius:8px; padding:6px 12px; font-size:.9rem; }
+  details { border:1px solid var(--borda); border-radius:8px; margin:8px 0; }
+  summary { cursor:pointer; padding:10px 14px; font-weight:600; }
+  .aula { margin: 0 14px 12px; padding-left: 12px; border-left: 3px solid var(--borda); }
+  .aula h4 { margin: 8px 0 4px; font-size:.95rem; }
+  .tag { display:inline-block; font-size:.72rem; font-weight:700; padding:1px 8px; border-radius:99px; background:var(--roxo); color:#fff; margin-right:6px; }
+  .texto { white-space: pre-wrap; background:#fbfbfd; border:1px solid var(--borda); border-radius:6px; padding:8px 10px; font-size:.85rem; max-height:180px; overflow:auto; }
+  .alts { list-style:none; margin:6px 0; padding:0; font-size:.88rem; }
+  .alts li { padding:2px 0; }
+  iframe { width:100%; aspect-ratio:16/9; border:0; border-radius:8px; }
+  .erro { color:var(--erro); font-weight:600; }
+  button { background:var(--roxo); color:#fff; border:0; border-radius:8px; padding:8px 14px; cursor:pointer; font-weight:600; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Teste da API de cursos</h1>
+  <p class="sub">Esta página só lê o banco pelo seu servidor. Cada requisição aparece no painel abaixo.</p>
+
+  <div class="painel" id="log" aria-live="polite"><strong>Requisições</strong></div>
+  <p><button id="recarregar" type="button">Refazer requisições</button></p>
+  <div id="saida"></div>
+</main>
+
+<script>
+const log = document.getElementById('log');
+const saida = document.getElementById('saida');
+
+function registrar(url, status, ms, detalhe) {
+  const p = document.createElement('div');
+  p.className = 'req ' + (status >= 200 && status < 300 ? 'ok' : 'falha');
+  p.textContent = `GET ${url} → ${status || 'sem resposta'} (${ms} ms)${detalhe ? ' – ' + detalhe : ''}`;
+  log.appendChild(p);
+}
+
+async function get(url) {
+  const t0 = performance.now();
+  try {
+    const r = await fetch(url);
+    const ms = Math.round(performance.now() - t0);
+    const dados = await r.json().catch(() => null);
+    registrar(url, r.status, ms, r.ok ? '' : (dados && dados.erro) || '');
+    return r.ok ? dados : null;
+  } catch (e) {
+    registrar(url, 0, Math.round(performance.now() - t0), 'servidor fora do ar? Abra por http://localhost:3000');
+    return null;
+  }
+}
+
+function el(tag, props = {}, ...filhos) {
+  const n = document.createElement(tag);
+  Object.assign(n, props);
+  filhos.forEach(f => n.append(f));
+  return n;
+}
+
+function renderConteudo(c) {
+  const topo = el('div', {}, el('span', { className: 'tag', textContent: c.tipo_quiz || c.tipo }), c.titulo || '');
+  const box = el('div', {}, topo);
+  if (c.tipo === 'texto') box.append(el('div', { className: 'texto', textContent: c.texto }));
+  if (c.tipo === 'video') {
+    box.append(el('div', { textContent: c.url, className: 'req' }));
+    if (c.embed_url) box.append(el('iframe', { src: c.embed_url, title: c.titulo, loading: 'lazy', allow: 'encrypted-media; picture-in-picture', allowFullscreen: true }));
+  }
+  if (c.tipo === 'quiz') {
+    box.append(el('div', { textContent: c.pergunta }));
+    if (c.template) box.append(el('div', { className: 'req', textContent: c.template }));
+    const ul = el('ul', { className: 'alts' });
+    c.alternativas.forEach(a => {
+      const marca = c.tipo_quiz === 'ordene' ? `${a.ordem_correta}º` : (a.correto ? '✓' : '✗');
+      ul.append(el('li', { className: a.correto && c.tipo_quiz !== 'ordene' ? 'ok' : '', textContent: `${marca}  ${a.texto}` }));
+    });
+    box.append(ul);
+  }
+  return box;
+}
+
+async function carregar() {
+  log.replaceChildren(el('strong', { textContent: 'Requisições' }));
+  saida.replaceChildren();
+
+  const lista = await get('/api/cursos/publicados');
+  if (!lista) { saida.append(el('p', { className: 'erro', textContent: 'Não foi possível ler a lista de cursos.' })); return; }
+  saida.append(el('p', { textContent: `Cursos no banco: ${lista.length}${lista.length ? ' (' + lista.map(c => c.slug).join(', ') + ')' : ' — rode o seed primeiro.'}` }));
+
+  const quiz = await get('/api/cursos/fisica/quiz');
+  if (quiz) {
+    saida.append(el('p', { textContent: `Quiz gigante de Física: ${quiz.perguntas} perguntas, ${quiz.alternativas} alternativas.` }));
+  }
+
+  const curso = await get('/api/cursos/fisica');
+  if (!curso) return;
+
+  saida.append(el('h2', { textContent: curso.nome }));
+  saida.append(el('p', { textContent: curso.descricao || '' }));
+  const fatos = el('div', { className: 'fatos' });
+  [['Lições', curso.licoes], ['XP', curso.xp_total], ['Tempo', curso.tempo_estimado_min + ' min'],
+   ['Nível', curso.nivel], ['Professor', curso.professor], ['Módulos', curso.modulos.length]]
+    .forEach(([k, v]) => fatos.append(el('span', { className: 'fato', textContent: `${k}: ${v}` })));
+  saida.append(fatos);
+
+  curso.modulos.forEach(m => {
+    const d = el('details', {}, el('summary', { textContent: `Módulo ${m.posicao} – ${m.titulo}` }));
+    m.aulas.forEach(a => {
+      const bloco = el('div', { className: 'aula' }, el('h4', { textContent: `Aula ${a.posicao} – ${a.titulo} (+${a.recompensa} XP)` }));
+      a.conteudos.forEach(c => bloco.append(renderConteudo(c)));
+      d.append(bloco);
+    });
+    saida.append(d);
+  });
+}
+
+document.getElementById('recarregar').addEventListener('click', carregar);
+carregar();
+</script>
+</body>
+</html>

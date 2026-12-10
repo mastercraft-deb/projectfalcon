@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Painel do professor – Galea</title>
+    <link rel="icon" href="images/logos/logo.png" type="image/png">
+    <link rel="stylesheet" href="style/style.css">
+    <link rel="stylesheet" href="style/professor.css">
+</head>
+<body class="pn-prof">
+
+    <!-- LOGIN (aparece quando não há sessão de professor) -->
+    <section id="tela-login" class="pn-login" hidden>
+        <form id="form-login" class="pn-login-caixa" novalidate>
+            <h1>Painel do professor</h1>
+            <p class="pn-muted">Entre com a conta de professor que você cadastrou.</p>
+            <label for="login-email">E-mail</label>
+            <input id="login-email" type="email" autocomplete="email" required>
+            <label for="login-senha">Senha</label>
+            <input id="login-senha" type="password" autocomplete="current-password" required>
+            <p id="login-erro" class="pn-erro" role="alert"></p>
+            <button class="pn-btn" type="submit">Entrar</button>
+            <p class="pn-muted">Ainda não tem conta? <a href="cadastro.html">Cadastre-se como professor</a></p>
+        </form>
+    </section>
+
+    <!-- APLICATIVO -->
+    <div id="app" hidden>
+        <header class="pn-barra">
+            <strong class="pn-marca">Galea · Painel do professor</strong>
+            <span class="pn-barra-dir">
+                <span id="usuario-nome" class="pn-muted"></span>
+                <button id="btn-sair" class="pn-btn pn-claro pn-pequeno" type="button">Sair</button>
+            </span>
+        </header>
+
+        <div class="pn-layout">
+            <aside class="pn-lateral" aria-label="Meus cursos">
+                <button id="btn-novo-curso" class="pn-btn" type="button">+ Novo curso</button>
+                <ul id="lista-cursos" class="pn-lista-cursos"></ul>
+            </aside>
+            <main id="editor" class="pn-editor">
+                <p class="pn-muted">Escolha um curso ou crie um novo.</p>
+            </main>
+        </div>
+    </div>
+
+    <!-- Janela de edição de conteúdo (texto, vídeo, imagem, quiz) -->
+    <dialog id="dlg" class="pn-dlg">
+        <form id="dlg-form" method="dialog" novalidate>
+            <h2 id="dlg-titulo"></h2>
+            <div id="dlg-corpo"></div>
+            <p id="dlg-erro" class="pn-erro" role="alert"></p>
+            <div class="pn-dlg-acoes">
+                <button type="button" class="pn-btn pn-claro" id="dlg-cancelar">Cancelar</button>
+                <button type="submit" class="pn-btn" id="dlg-salvar">Salvar</button>
+            </div>
+        </form>
+    </dialog>
+
+    <div id="aviso" class="pn-aviso" role="status" aria-live="polite" hidden></div>
+
+    <script src="script/professor.js"></script>
+</body>
+</html>

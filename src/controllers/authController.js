@@ -1,117 +1,89 @@
 import bcrypt from 'bcrypt';
-import jwt from 'jsonwebtoken';
-import pool from '../db/connection.js';
-import dotenv from 'dotenv';
+import db from '../db/connection.js';
+import { iniciarSessao, encerrarSessao, exigirSegredo } from '../lib/sessao.js';
+import { buscarPerfil } from '../middlewares/auth.js';
 
-dotenv.config();
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const FOTO_REGEX = /^data:image\/(png|jpe?g|gif|webp);base64,[A-Za-z0-9+/=]+$/;
+const FOTO_MAX = 3_000_000; // caracteres do texto base64
 
-const JWT_SECRET = process.env.JWT_SECRET || 'galea_chave_secreta_jwt_desenvolvimento_2026';
-const JWT_EXPIRES_IN = process.env.JWT_EXPIRES_IN || '7d';
+// hash falso: gasta o mesmo tempo quando o e-mail não existe (não revela quais e-mails têm conta)
+const HASH_FALSO = await bcrypt.hash('galea-senha-falsa', 12);
 
-// Armazenamento em memória para fallback caso o banco MariaDB ainda esteja sendo estruturado (Fase 4)
-const fallbackUsuarios = new Map();
+// Limite simples de tentativas (memória do servidor): 8 erros por 15 min por IP+e-mail (login)
+// e por usuário (confirmação de senha atual ao trocar a senha)
+const tentativas = new Map();
+const JANELA_MS = 15 * 60 * 1000;
+const MAX_ERROS = 8;
 
-export async function cadastro(req, res, next) {
+function bloqueado(chave) {
+    const t = tentativas.get(chave);
+    if (!t) return false;
+    if (t.ate < Date.now()) { tentativas.delete(chave); return false; }
+    return t.n >= MAX_ERROS;
+}
+function registrarErro(chave) {
+    const t = tentativas.get(chave);
+    if (!t || t.ate < Date.now()) tentativas.set(chave, { n: 1, ate: Date.now() + JANELA_MS });
+    else t.n++;
+}
+
+const duplicado = (err) => err?.code === 'ER_DUP_ENTRY';
+
+export async function cadastrar(req, res, next) {
     try {
-        const { nome, sobrenome, email, senha, tipo } = req.body;
+        exigirSegredo(); // sem chave de sessão não cria conta pela metade
+        const { nome, sobrenome, email, senha, tipo } = req.body ?? {};
 
-        if (!nome || typeof nome !== 'string' || nome.trim().length === 0) {
-            return res.status(400).json({ erro: 'O campo nome é obrigatório.' });
+        const nomeLimpo = String(nome ?? '').trim();
+        const sobrenomeLimpo = String(sobrenome ?? '').trim();
+        const emailLimpo = String(email ?? '').trim().toLowerCase();
+        const senhaTexto = String(senha ?? '');
+
+        if (!nomeLimpo || !sobrenomeLimpo) {
+            return res.status(400).json({ erro: 'Informe nome e sobrenome.' });
+        }
+        if (nomeLimpo.length > 80 || sobrenomeLimpo.length > 80) {
+            return res.status(400).json({ erro: 'Nome ou sobrenome muito longo.' });
+        }
+        if (!EMAIL_REGEX.test(emailLimpo) || emailLimpo.length > 255) {
+            return res.status(400).json({ erro: 'E-mail inválido.' });
+        }
+        if (senhaTexto.length < 6 || senhaTexto.length > 72) {
+            return res.status(400).json({ erro: 'A senha deve ter de 6 a 72 caracteres.' });
+        }
+        // Só aluno ou professor. Administrador nunca é criado por aqui.
+        if (tipo !== 'aluno' && tipo !== 'professor') {
+            return res.status(400).json({ erro: 'Tipo de conta inválido.' });
         }
 
-        if (!email || typeof email !== 'string' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-            return res.status(400).json({ erro: 'Forneça um endereço de e-mail válido.' });
-        }
+        const hash = await bcrypt.hash(senhaTexto, 12);
 
-        if (!senha || typeof senha !== 'string' || senha.length < 6) {
-            return res.status(400).json({ erro: 'A senha deve conter no mínimo 6 caracteres.' });
-        }
-
-        const nomeCompleto = sobrenome ? `${nome.trim()} ${sobrenome.trim()}` : nome.trim();
-        const emailNormalizado = email.trim().toLowerCase();
-        const tipoUsuario = tipo === 'professor' ? 'professor' : 'aluno';
-        const usernameValido = req.body.usuario && typeof req.body.usuario === 'string'
-            ? req.body.usuario.trim().toLowerCase()
-            : (nomeCompleto.toLowerCase().replace(/[^a-z0-9]/g, '') + Math.floor(Math.random() * 900 + 100));
-
-        // Hash seguro da senha com bcrypt
-        const senhaHash = await bcrypt.hash(senha, 10);
-        let usuarioId = null;
-
+        const client = await db.connect();
+        let id;
         try {
-            // Tenta inserir no schema relacional oficial (tabela usuario + aluno/professor/adm)
-            const [resultado] = await pool.execute(
-                'INSERT INTO usuario (nome, email, senha, usuario, foto_de_perfil) VALUES (?, ?, ?, ?, ?)',
-                [nomeCompleto, emailNormalizado, senhaHash, usernameValido, null]
+            await client.query('START TRANSACTION');
+            const r = await client.query(
+                `INSERT INTO usuario (nome, sobrenome, e_mail, senha) VALUES ($1, $2, $3, $4) RETURNING id`,
+                [nomeLimpo, sobrenomeLimpo, emailLimpo, hash]
             );
-            usuarioId = resultado.insertId;
-
-            // Insere na especialização correspondente
-            if (tipoUsuario === 'professor') {
-                await pool.execute('INSERT INTO professor (id) VALUES (?) ON DUPLICATE KEY UPDATE id = id', [usuarioId]);
-            } else if (tipoUsuario === 'admin') {
-                await pool.execute('INSERT INTO adm (id) VALUES (?) ON DUPLICATE KEY UPDATE id = id', [usuarioId]);
-            } else {
-                await pool.execute('INSERT INTO aluno (id, xp, personagem) VALUES (?, 0, "default") ON DUPLICATE KEY UPDATE id = id', [usuarioId]);
+            id = r.rows[0].id;
+            const tabela = tipo === 'professor' ? 'professor' : 'aluno';
+            await client.query(`INSERT INTO ${tabela} (fk_usuario_id) VALUES ($1)`, [id]);
+            await client.query('COMMIT');
+        } catch (err) {
+            await client.query('ROLLBACK');
+            if (duplicado(err)) {
+                return res.status(409).json({ erro: 'Este e-mail já está cadastrado.' });
             }
-        } catch (dbErr) {
-            if (dbErr.code === 'ER_DUP_ENTRY') {
-                return res.status(400).json({ erro: 'Este endereço de e-mail ou nome de usuário já está cadastrado.' });
-            }
-
-            // Fallback caso a tabela seja legada usuarios
-            try {
-                const [resLegado] = await pool.execute(
-                    'INSERT INTO usuarios (nome, email, senha_hash, tipo, xp_total) VALUES (?, ?, ?, ?, ?)',
-                    [nomeCompleto, emailNormalizado, senhaHash, tipoUsuario, 0]
-                );
-                usuarioId = resLegado.insertId;
-            } catch (errLegado) {
-                if (errLegado.code === 'ER_DUP_ENTRY') {
-                    return res.status(400).json({ erro: 'Este endereço de e-mail já está cadastrado.' });
-                }
-
-                // Fallback em memória
-                if (fallbackUsuarios.has(emailNormalizado)) {
-                    return res.status(400).json({ erro: 'Este endereço de e-mail já está cadastrado.' });
-                }
-                usuarioId = fallbackUsuarios.size + 1;
-                fallbackUsuarios.set(emailNormalizado, {
-                    id: usuarioId,
-                    nome: nomeCompleto,
-                    email: emailNormalizado,
-                    usuario: usernameValido,
-                    senha_hash: senhaHash,
-                    tipo: tipoUsuario,
-                    xp_total: 0
-                });
-            }
+            throw err;
+        } finally {
+            client.release();
         }
 
-        const usuarioPayload = {
-            id: usuarioId,
-            nome: nomeCompleto,
-            email: emailNormalizado,
-            tipo: tipoUsuario
-        };
-
-        const token = jwt.sign(usuarioPayload, JWT_SECRET, { expiresIn: JWT_EXPIRES_IN });
-
-        // Cookie HTTP-Only seguro
-        res.cookie('token', token, {
-            httpOnly: true,
-            secure: process.env.NODE_ENV === 'production',
-            sameSite: 'lax',
-            maxAge: 7 * 24 * 60 * 60 * 1000
-        });
-
-        return res.status(201).json({
-            mensagem: 'Cadastro realizado com sucesso.',
-            usuario: {
-                ...usuarioPayload,
-                xp_total: 0
-            }
-        });
+        iniciarSessao(res, id); // já entra logado depois de cadastrar
+        const usuario = await buscarPerfil(id);
+        return res.status(201).json({ mensagem: 'Cadastro realizado com sucesso.', id, usuario });
     } catch (err) {
         next(err);
     }
@@ -119,343 +91,143 @@ export async function cadastro(req, res, next) {
 
 export async function login(req, res, next) {
     try {
-        const { usuario, email, senha } = req.body;
-        const identificador = (email || usuario || '').trim().toLowerCase();
-
-        if (!identificador) {
-            return res.status(400).json({ erro: 'Informe seu nome de usuário ou e-mail.' });
+        exigirSegredo();
+        // o login.html manda "usuario" (e-mail OU nome de usuário); "email" também é aceito
+        const identificador = String(req.body?.usuario ?? req.body?.email ?? '').trim().toLowerCase();
+        const senha = String(req.body?.senha ?? '');
+        if (!identificador || !senha) {
+            return res.status(400).json({ erro: 'Informe e-mail (ou usuário) e senha.' });
         }
 
-        if (!senha || typeof senha !== 'string') {
-            return res.status(400).json({ erro: 'Informe sua senha.' });
+        const chave = `${req.ip}|${identificador}`;
+        if (bloqueado(chave)) {
+            return res.status(429).json({ erro: 'Muitas tentativas. Aguarde alguns minutos e tente de novo.' });
         }
 
-        let usuarioEncontrado = null;
+        const { rows } = await db.query(
+            `SELECT id, senha FROM usuario
+              WHERE (lower(e_mail) = $1 OR lower(usuario) = $1) AND ativo
+              ORDER BY (lower(e_mail) = $1) DESC LIMIT 1`, [identificador]);
+        const u = rows[0];
+        const ok = await bcrypt.compare(senha.slice(0, 72), u ? u.senha : HASH_FALSO);
 
-        try {
-            // Consulta parametrizada no schema relacional oficial (usuario + aluno/professor/adm)
-            const [linhas] = await pool.execute(
-                `SELECT u.id, u.nome, u.email, u.usuario, u.senha, u.foto_de_perfil,
-                        COALESCE(a.xp, 0) as xp_total,
-                        CASE 
-                            WHEN adm.id IS NOT NULL THEN 'admin'
-                            WHEN p.id IS NOT NULL THEN 'professor'
-                            ELSE 'aluno'
-                        END as tipo
-                 FROM usuario u
-                 LEFT JOIN aluno a ON a.id = u.id
-                 LEFT JOIN professor p ON p.id = u.id
-                 LEFT JOIN adm ON adm.id = u.id
-                 WHERE u.email = ? OR LOWER(u.usuario) = ? OR LOWER(COALESCE(u.nome, '')) = ?
-                 LIMIT 1`,
-                [identificador, identificador, identificador]
-            );
-            if (linhas.length > 0) {
-                usuarioEncontrado = {
-                    id: linhas[0].id,
-                    nome: linhas[0].nome || linhas[0].usuario,
-                    email: linhas[0].email,
-                    usuario: linhas[0].usuario,
-                    senha_hash: linhas[0].senha,
-                    tipo: linhas[0].tipo,
-                    xp_total: linhas[0].xp_total || 0,
-                    foto_de_perfil: linhas[0].foto_de_perfil
-                };
-            }
-        } catch (dbErr) {
-            // Fallback caso a tabela ainda seja usuarios (legada)
-            try {
-                const [linhasLegadas] = await pool.execute(
-                    'SELECT id, nome, email, senha_hash, tipo, xp_total FROM usuarios WHERE email = ? OR LOWER(nome) = ? LIMIT 1',
-                    [identificador, identificador]
-                );
-                if (linhasLegadas.length > 0) {
-                    usuarioEncontrado = linhasLegadas[0];
-                }
-            } catch (errLegado) {
-                // segue para fallback em memória
-            }
-        }
-
-        if (!usuarioEncontrado) {
-            // Fallback em memória
-            for (const u of fallbackUsuarios.values()) {
-                if (u.email === identificador || u.nome.toLowerCase() === identificador || (u.usuario && u.usuario.toLowerCase() === identificador)) {
-                    usuarioEncontrado = u;
-                    break;
-                }
-            }
-        }
-
-        if (!usuarioEncontrado) {
+        if (!u || !ok) {
+            registrarErro(chave);
             return res.status(401).json({ erro: 'Credenciais inválidas. Verifique o usuário e a senha digitados.' });
         }
 
-        const senhaValida = await bcrypt.compare(senha, usuarioEncontrado.senha_hash);
-        if (!senhaValida) {
-            return res.status(401).json({ erro: 'Credenciais inválidas. Verifique o usuário e a senha digitados.' });
-        }
-
-        const usuarioPayload = {
-            id: usuarioEncontrado.id,
-            nome: usuarioEncontrado.nome,
-            email: usuarioEncontrado.email,
-            tipo: usuarioEncontrado.tipo
-        };
-
-        const token = jwt.sign(usuarioPayload, JWT_SECRET, { expiresIn: JWT_EXPIRES_IN });
-
-        res.cookie('token', token, {
-            httpOnly: true,
-            secure: process.env.NODE_ENV === 'production',
-            sameSite: 'lax',
-            maxAge: 7 * 24 * 60 * 60 * 1000
-        });
-
-        return res.status(200).json({
-            mensagem: 'Login realizado com sucesso.',
-            usuario: {
-                ...usuarioPayload,
-                usuario: usuarioEncontrado.usuario || usuarioEncontrado.nome,
-                foto_de_perfil: usuarioEncontrado.foto_de_perfil || null,
-                xp_total: usuarioEncontrado.xp_total || 0
-            }
-        });
+        tentativas.delete(chave);
+        iniciarSessao(res, u.id);
+        res.json({ mensagem: 'Login realizado com sucesso.', usuario: await buscarPerfil(u.id) });
     } catch (err) {
         next(err);
     }
 }
 
-export function logout(req, res) {
-    res.clearCookie('token', {
-        httpOnly: true,
-        sameSite: 'lax'
-    });
-    return res.status(200).json({ mensagem: 'Logout realizado com sucesso.' });
+export function sair(req, res) {
+    encerrarSessao(res);
+    res.json({ mensagem: 'Logout realizado com sucesso.' });
 }
 
-export async function me(req, res) {
-    try {
-        const usuarioId = req.usuario.id;
-        const [linhas] = await pool.execute(
-            `SELECT u.id, u.nome, u.email, u.usuario, u.foto_de_perfil,
-                    COALESCE(a.xp, 0) as xp_total,
-                    CASE 
-                        WHEN adm.id IS NOT NULL THEN 'admin'
-                        WHEN p.id IS NOT NULL THEN 'professor'
-                        ELSE 'aluno'
-                    END as tipo
-             FROM usuario u
-             LEFT JOIN aluno a ON a.id = u.id
-             LEFT JOIN professor p ON p.id = u.id
-             LEFT JOIN adm ON adm.id = u.id
-             WHERE u.id = ? LIMIT 1`,
-            [usuarioId]
-        );
-        if (linhas.length > 0) {
-            return res.status(200).json({
-                usuario: {
-                    id: linhas[0].id,
-                    nome: linhas[0].nome || linhas[0].usuario,
-                    email: linhas[0].email,
-                    usuario: linhas[0].usuario,
-                    tipo: linhas[0].tipo,
-                    xp_total: linhas[0].xp_total,
-                    foto_de_perfil: linhas[0].foto_de_perfil || null
-                }
-            });
-        }
-    } catch (e) {}
-
-    return res.status(200).json({ usuario: req.usuario });
+// GET /api/auth/me (ou /eu) -> quem está logado
+export function eu(req, res) {
+    res.json({ usuario: req.usuario });
 }
 
+// PUT /api/auth/atualizar  { nome?, email?, foto_de_perfil?|foto?, senha_atual?, nova_senha? }
 export async function atualizarConta(req, res, next) {
     try {
-        const usuarioId = req.usuario?.id;
-        if (!usuarioId) {
-            return res.status(401).json({ erro: 'Não autorizado. Faça login para continuar.' });
-        }
+        exigirSegredo();
+        const id = req.usuario.id;
+        const { nome, email, senha_atual, nova_senha } = req.body ?? {};
+        const foto = req.body?.foto_de_perfil !== undefined ? req.body.foto_de_perfil : req.body?.foto;
 
-        const { email, senha_atual, nova_senha, nome, foto_de_perfil, foto } = req.body;
-
-        if (!email && !nova_senha && !nome && foto_de_perfil === undefined && foto === undefined) {
-            return res.status(400).json({ erro: 'Nenhum dado informado para atualização.' });
-        }
-
-        let usuarioAtual = null;
-
-        // 1. Busca dados atuais do usuário (no banco ou fallback)
-        try {
-            const [linhas] = await pool.execute(
-                `SELECT u.id, u.nome, u.email, u.usuario, u.senha, u.foto_de_perfil,
-                        COALESCE(a.xp, 0) as xp_total,
-                        CASE 
-                            WHEN adm.id IS NOT NULL THEN 'admin'
-                            WHEN p.id IS NOT NULL THEN 'professor'
-                            ELSE 'aluno'
-                        END as tipo
-                 FROM usuario u
-                 LEFT JOIN aluno a ON a.id = u.id
-                 LEFT JOIN professor p ON p.id = u.id
-                 LEFT JOIN adm ON adm.id = u.id
-                 WHERE u.id = ? LIMIT 1`,
-                [usuarioId]
-            );
-            if (linhas.length > 0) {
-                usuarioAtual = {
-                    id: linhas[0].id,
-                    nome: linhas[0].nome || linhas[0].usuario,
-                    email: linhas[0].email,
-                    senha_hash: linhas[0].senha,
-                    tipo: linhas[0].tipo,
-                    xp_total: linhas[0].xp_total,
-                    foto_de_perfil: linhas[0].foto_de_perfil
-                };
-            }
-        } catch (dbErr) {
-            try {
-                const [linhasLegadas] = await pool.execute(
-                    'SELECT id, nome, email, senha_hash, tipo, xp_total FROM usuarios WHERE id = ? LIMIT 1',
-                    [usuarioId]
-                );
-                if (linhasLegadas.length > 0) {
-                    usuarioAtual = linhasLegadas[0];
-                }
-            } catch (errLegado) {}
-        }
-
-        if (!usuarioAtual) {
-            for (const u of fallbackUsuarios.values()) {
-                if (u.id === usuarioId) {
-                    usuarioAtual = u;
-                    break;
-                }
-            }
-        }
-
-        if (!usuarioAtual) {
-            return res.status(404).json({ erro: 'Usuário não encontrado.' });
-        }
-
-        let nomeFinal = usuarioAtual.nome;
-        let emailFinal = usuarioAtual.email;
-        let senhaHashFinal = usuarioAtual.senha_hash;
-        let fotoFinal = usuarioAtual.foto_de_perfil;
+        const campos = [];   // "coluna = ?"
+        const valores = [];
         const alteracoes = [];
 
-        // Atualizar Nome
-        if (nome !== undefined && nome !== null && String(nome).trim().length > 0) {
-            const nomeLimpo = String(nome).trim().slice(0, 100);
-            if (nomeLimpo !== usuarioAtual.nome) {
-                nomeFinal = nomeLimpo;
-                alteracoes.push('nome');
+        // Nome completo -> nome (primeira palavra) + sobrenome (o resto)
+        if (nome !== undefined && nome !== null && String(nome).trim() !== '') {
+            const [primeiro, ...resto] = String(nome).trim().split(/\s+/);
+            const sobrenome = resto.join(' ');
+            if (primeiro.length > 80 || sobrenome.length > 80) {
+                return res.status(400).json({ erro: 'Nome ou sobrenome muito longo.' });
             }
+            campos.push('nome = $?', 'sobrenome = $?');
+            valores.push(primeiro, sobrenome);
+            alteracoes.push('nome');
         }
 
-        // Atualizar Foto
-        const fotoRecebida = foto_de_perfil !== undefined ? foto_de_perfil : foto;
-        if (fotoRecebida !== undefined) {
-            fotoFinal = fotoRecebida ? String(fotoRecebida) : null;
-            alteracoes.push('foto_de_perfil');
-        }
-
-        // 2. Se solicitou alterar e-mail
-        if (email !== undefined && email !== null && String(email).trim().length > 0) {
+        if (email !== undefined && email !== null && String(email).trim() !== '') {
             const emailLimpo = String(email).trim().toLowerCase();
-            if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailLimpo)) {
+            if (!EMAIL_REGEX.test(emailLimpo) || emailLimpo.length > 255) {
                 return res.status(400).json({ erro: 'Forneça um endereço de e-mail válido.' });
             }
-            if (emailLimpo !== usuarioAtual.email) {
-                try {
-                    const [existe] = await pool.execute(
-                        'SELECT id FROM usuario WHERE email = ? AND id != ? LIMIT 1',
-                        [emailLimpo, usuarioId]
-                    );
-                    if (existe.length > 0) {
-                        return res.status(400).json({ erro: 'Este endereço de e-mail já está em uso.' });
-                    }
-                } catch (dbErr) {
-                    for (const [chaveEmail, u] of fallbackUsuarios.entries()) {
-                        if (chaveEmail === emailLimpo && u.id !== usuarioId) {
-                            return res.status(400).json({ erro: 'Este endereço de e-mail já está em uso.' });
-                        }
-                    }
-                }
-                emailFinal = emailLimpo;
+            if (emailLimpo !== req.usuario.email) {
+                campos.push('e_mail = $?');
+                valores.push(emailLimpo);
                 alteracoes.push('e-mail');
             }
         }
 
-        // 3. Se solicitou alterar senha
-        if (nova_senha !== undefined && nova_senha !== null && String(nova_senha).length > 0) {
+        if (foto !== undefined) {
+            if (foto === null || foto === '') {
+                campos.push('foto_de_perfil = $?');
+                valores.push(null);
+            } else {
+                const texto = String(foto);
+                if (texto.length > FOTO_MAX || !FOTO_REGEX.test(texto)) {
+                    return res.status(400).json({ erro: 'Imagem inválida. Use PNG, JPG, GIF ou WEBP.' });
+                }
+                campos.push('foto_de_perfil = $?');
+                valores.push(texto);
+            }
+            alteracoes.push('foto');
+        }
+
+        if (nova_senha !== undefined && nova_senha !== null && String(nova_senha) !== '') {
+            const chaveSenha = `senha|${id}`;
+            if (bloqueado(chaveSenha)) {
+                return res.status(429).json({ erro: 'Muitas tentativas. Aguarde alguns minutos e tente de novo.' });
+            }
             if (!senha_atual || typeof senha_atual !== 'string') {
                 return res.status(400).json({ erro: 'Para alterar a senha, informe sua senha atual.' });
             }
-            const senhaValida = await bcrypt.compare(senha_atual, usuarioAtual.senha_hash);
-            if (!senhaValida) {
+            const { rows } = await db.query('SELECT senha FROM usuario WHERE id = $1', [id]);
+            const confere = await bcrypt.compare(senha_atual.slice(0, 72), rows[0].senha);
+            if (!confere) {
+                registrarErro(chaveSenha);
                 return res.status(400).json({ erro: 'A senha atual digitada está incorreta.' });
             }
-            if (String(nova_senha).length < 6) {
-                return res.status(400).json({ erro: 'A nova senha deve conter no mínimo 6 caracteres.' });
+            const novaTexto = String(nova_senha);
+            if (novaTexto.length < 6 || novaTexto.length > 72) {
+                return res.status(400).json({ erro: 'A nova senha deve ter de 6 a 72 caracteres.' });
             }
-            senhaHashFinal = await bcrypt.hash(String(nova_senha), 10);
+            tentativas.delete(chaveSenha);
+            campos.push('senha = $?');
+            valores.push(await bcrypt.hash(novaTexto, 12));
             alteracoes.push('senha');
         }
 
-        if (alteracoes.length === 0) {
-            return res.status(200).json({
-                mensagem: 'Nenhuma alteração necessária.',
-                usuario: {
-                    id: usuarioAtual.id,
-                    nome: usuarioAtual.nome,
-                    email: usuarioAtual.email,
-                    tipo: usuarioAtual.tipo,
-                    foto_de_perfil: usuarioAtual.foto_de_perfil
-                }
-            });
+        if (!campos.length) {
+            const nenhum = nome === undefined && email === undefined && foto === undefined && nova_senha === undefined;
+            if (nenhum) return res.status(400).json({ erro: 'Nenhum dado informado para atualização.' });
+            return res.json({ mensagem: 'Nenhuma alteração necessária.', usuario: req.usuario });
         }
 
-        // 4. Salva no banco ou fallback
+        // numera os parâmetros: "nome = $?, sobrenome = $?" -> "nome = $1, sobrenome = $2"
+        let n = 0;
+        const sets = campos.map(c => c.replace('$?', `$${++n}`)).join(', ');
         try {
-            await pool.execute(
-                'UPDATE usuario SET nome = ?, email = ?, senha = ?, foto_de_perfil = ? WHERE id = ?',
-                [nomeFinal, emailFinal, senhaHashFinal, fotoFinal, usuarioId]
-            );
-        } catch (dbErr) {
-            try {
-                await pool.execute(
-                    'UPDATE usuarios SET nome = ?, email = ?, senha_hash = ? WHERE id = ?',
-                    [nomeFinal, emailFinal, senhaHashFinal, usuarioId]
-                );
-            } catch (errLegado) {
-                fallbackUsuarios.delete(usuarioAtual.email);
-                usuarioAtual.nome = nomeFinal;
-                usuarioAtual.email = emailFinal;
-                usuarioAtual.senha_hash = senhaHashFinal;
-                fallbackUsuarios.set(emailFinal, usuarioAtual);
-            }
+            await db.query(`UPDATE usuario SET ${sets} WHERE id = $${n + 1}`, [...valores, id]);
+        } catch (err) {
+            if (duplicado(err)) return res.status(400).json({ erro: 'Este endereço de e-mail já está em uso.' });
+            throw err;
         }
 
-        // 5. Renova JWT
-        const usuarioPayload = {
-            id: usuarioAtual.id,
-            nome: nomeFinal,
-            email: emailFinal,
-            tipo: usuarioAtual.tipo
-        };
-
-        const novoToken = jwt.sign(usuarioPayload, JWT_SECRET, { expiresIn: JWT_EXPIRES_IN });
-        res.cookie('token', novoToken, {
-            httpOnly: true,
-            secure: process.env.NODE_ENV === 'production',
-            sameSite: 'lax',
-            maxAge: 7 * 24 * 60 * 60 * 1000
-        });
-
-        return res.status(200).json({
+        res.json({
             mensagem: `${alteracoes.join(' e ')} atualizado(s) com sucesso!`,
-            usuario: usuarioPayload
+            usuario: await buscarPerfil(id),
         });
     } catch (err) {
         next(err);
