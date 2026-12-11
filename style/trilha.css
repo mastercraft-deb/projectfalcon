@@ -713,6 +713,26 @@ body {
     .trilha-novo-modulo-fim {
         transform: none;
     }
+
+    .licao-topo {
+        padding: 0.75rem 1rem;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+    }
+
+    .licao-fechar {
+        padding: 6px 12px;
+        font-size: 0.82rem;
+    }
+
+    .licao-titulo {
+        padding: 1rem 1rem 0.5rem;
+        font-size: 1.2rem;
+    }
+
+    .licao-conteudo {
+        padding: 0 1rem;
+    }
 }
 
 /* =====================================================

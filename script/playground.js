@@ -209,6 +209,11 @@
 
     const btnTabFiles = document.getElementById('btn-tab-files');
     const btnTabSnippets = document.getElementById('btn-tab-snippets');
+    const sidebar = document.getElementById('vscode-sidebar');
+    const sidebarBackdrop = document.getElementById('sidebar-backdrop');
+    const editorArea = document.getElementById('vscode-editor-area');
+    const btnViewCodigo = document.getElementById('btn-view-codigo');
+    const btnViewSaida = document.getElementById('btn-view-saida');
     const secaoExplorador = document.getElementById('secao-explorador');
     const secaoExemplos = document.getElementById('secao-exemplos');
     const toggleExplorador = document.getElementById('toggle-explorador');
@@ -226,9 +231,48 @@
     const tabsBar = document.getElementById('vscode-tabs-bar');
 
     // =====================================================
-    // CONTROLE DE NAVEGAÇÃO LATERAL (Pastas vs Exemplos)
+    // CONTROLE DE NAVEGAÇÃO LATERAL (Pastas vs Exemplos) E MOBILE
     // =====================================================
+    const ehMobile = () => window.matchMedia('(max-width: 768px)').matches;
+    let secaoLateralAtiva = 'pastas';
+
+    function abrirSidebarMobile() {
+        if (!sidebar) return;
+        sidebar.classList.add('aberta');
+        if (sidebarBackdrop) sidebarBackdrop.classList.add('ativo');
+    }
+
+    function fecharSidebarMobile() {
+        if (!sidebar) return;
+        sidebar.classList.remove('aberta');
+        if (sidebarBackdrop) sidebarBackdrop.classList.remove('ativo');
+    }
+
+    function alternarVisaoMobile(visao) {
+        if (!editorArea || !btnViewCodigo || !btnViewSaida) return;
+        const verSaida = visao === 'saida';
+        editorArea.classList.toggle('mobile-ver-saida', verSaida);
+        btnViewCodigo.classList.toggle('ativo', !verSaida);
+        btnViewSaida.classList.toggle('ativo', verSaida);
+        btnViewCodigo.setAttribute('aria-selected', String(!verSaida));
+        btnViewSaida.setAttribute('aria-selected', String(verSaida));
+    }
+
+    if (sidebarBackdrop) {
+        sidebarBackdrop.addEventListener('click', fecharSidebarMobile);
+    }
+    if (btnViewCodigo) {
+        btnViewCodigo.addEventListener('click', () => alternarVisaoMobile('codigo'));
+    }
+    if (btnViewSaida) {
+        btnViewSaida.addEventListener('click', () => alternarVisaoMobile('saida'));
+    }
+
     function mostrarSecaoLateral(secao) {
+        const estavaAberta = sidebar && sidebar.classList.contains('aberta');
+        const mesmaSecao = secaoLateralAtiva === secao;
+        secaoLateralAtiva = secao;
+
         if (secao === 'exemplos') {
             btnTabSnippets.classList.add('ativo');
             btnTabFiles.classList.remove('ativo');
@@ -239,6 +283,11 @@
             btnTabSnippets.classList.remove('ativo');
             secaoExplorador.style.display = 'block';
             secaoExemplos.style.display = 'none';
+        }
+
+        if (ehMobile()) {
+            if (estavaAberta && mesmaSecao) fecharSidebarMobile();
+            else abrirSidebarMobile();
         }
     }
 
@@ -390,6 +439,11 @@
 
         if (modoAtual === 'web') {
             executarWeb();
+        }
+
+        if (ehMobile()) {
+            fecharSidebarMobile();
+            alternarVisaoMobile('codigo');
         }
     }
 
@@ -661,6 +715,10 @@
                 } else {
                     imprimirNoTerminal(`[Galea Code] Exemplo carregado: ${mapa[chave].nome}\n`, 'term-boas-vindas');
                 }
+                if (ehMobile()) {
+                    fecharSidebarMobile();
+                    alternarVisaoMobile('codigo');
+                }
             });
             containerSnippets.appendChild(btn);
         });
@@ -747,6 +805,10 @@
     // EXECUÇÃO INTELIGENTE (MULTI-ARQUIVO WEB & PYTHON)
     // =====================================================
     function executarCodigo() {
+        if (ehMobile()) {
+            fecharSidebarMobile();
+            alternarVisaoMobile('saida');
+        }
         if (modoAtual === 'web') {
             executarWeb();
         } else {

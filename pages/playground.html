@@ -67,6 +67,7 @@
             </nav>
 
             <!-- Painel Lateral -->
+            <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
             <aside class="vscode-sidebar" id="vscode-sidebar">
                 <!-- Seção 1: Pastas e Arquivos (Aparece ao clicar no ícone de Pasta) -->
                 <div class="sidebar-secao" id="secao-explorador">
@@ -111,7 +112,19 @@
             </aside>
 
             <!-- Área Central: Editor e Terminal/Preview -->
-            <main class="vscode-editor-area">
+            <main class="vscode-editor-area" id="vscode-editor-area">
+                <!-- Seletor mobile (Código vs Terminal/Preview) -->
+                <div class="mobile-view-tabs" id="mobile-view-tabs" role="tablist" aria-label="Alternar visualização">
+                    <button type="button" class="mobile-view-btn ativo" id="btn-view-codigo" data-view="codigo" role="tab" aria-selected="true">
+                        <span class="material-symbols-outlined">code</span>
+                        <span>Código</span>
+                    </button>
+                    <button type="button" class="mobile-view-btn" id="btn-view-saida" data-view="saida" role="tab" aria-selected="false">
+                        <span class="material-symbols-outlined">terminal</span>
+                        <span id="label-view-saida">Terminal / Preview</span>
+                    </button>
+                </div>
+
                 <!-- Abas dinâmicas abertas -->
                 <div class="vscode-tabs-bar" id="vscode-tabs-bar">
                     <!-- Geradas dinamicamente -->

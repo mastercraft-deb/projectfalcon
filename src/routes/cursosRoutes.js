@@ -13,7 +13,7 @@ router.get('/', listarCursos);
 router.get('/publicados', assincrono(async (req, res) => {
     const { rows } = await pool.query(`
         SELECT c.id, c.slug, c.nome, c.descricao, c.capa_url, c.nivel, c.tempo_estimado_min,
-               CONCAT(u.nome, ' ', u.sobrenome) AS professor,
+               u.nome_completo AS professor,
                COUNT(a.id) AS licoes,
                CAST(COALESCE(SUM(a.recompensa), 0) AS SIGNED) AS xp_total
           FROM curso c
@@ -21,7 +21,7 @@ router.get('/publicados', assincrono(async (req, res) => {
           LEFT JOIN modulo m ON m.fk_curso_id = c.id
           LEFT JOIN aula a ON a.fk_modulo_id = m.id
          WHERE c.ativo
-         GROUP BY c.id, c.slug, c.nome, c.descricao, c.capa_url, c.nivel, c.tempo_estimado_min, u.nome, u.sobrenome
+         GROUP BY c.id, c.slug, c.nome, c.descricao, c.capa_url, c.nivel, c.tempo_estimado_min, u.nome_completo
          ORDER BY c.nome`);
     res.json(rows);
 }));
@@ -76,7 +76,7 @@ router.get('/:slug/quiz', assincrono(async (req, res) => {
 router.get('/:slug', assincrono(async (req, res) => {
     const { rows } = await pool.query(
         `SELECT c.id, c.slug, c.nome, c.descricao, c.capa_url, c.nivel, c.tempo_estimado_min, c.carga_horaria,
-                CONCAT(u.nome, ' ', u.sobrenome) AS professor
+                u.nome_completo AS professor
            FROM curso c JOIN usuario u ON u.id = c.fk_professor_id
           WHERE c.slug = $1 AND c.ativo`, [req.params.slug]);
     const curso = rows[0];

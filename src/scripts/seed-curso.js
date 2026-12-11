@@ -178,7 +178,7 @@ try {
     if (!profId) {
         const hash = await bcrypt.hash(crypto.randomUUID(), 12);
         const r = await client.query(
-            `INSERT INTO usuario (nome, sobrenome, e_mail, senha) VALUES ('Equipe', 'Galea', $1, $2) RETURNING id`,
+            `INSERT INTO usuario (nome_completo, nickname, e_mail, senha) VALUES ('Equipe Galea', 'equipegalea', $1, $2) RETURNING id`,
             [PROFESSOR_EMAIL, hash]);
         profId = r.rows[0].id;
     }

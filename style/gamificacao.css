@@ -486,6 +486,10 @@
     cursor: pointer;
     transition: all 0.2s;
     text-align: left;
+    width: 100%;
+    box-sizing: border-box;
+    overflow-x: auto;
+    word-break: break-word;
 }
 
 .desafio-linha-codigo:hover:not(:disabled) {
@@ -535,6 +539,8 @@
     margin: 0 auto 1.8rem;
     max-width: 860px;
     width: 100%;
+    box-sizing: border-box;
+    overflow-wrap: anywhere;
     line-height: 2.2;
     box-shadow: 0 6px 18px rgba(0, 0, 0, 0.3);
 }
@@ -770,12 +776,109 @@
 }
 
 @media (max-width: 680px) {
+    .licao-dialogo.com-gamificacao .desafio-gamificado,
+    .desafio-gamificado {
+        padding: 1.25rem 0.9rem 11rem 0.9rem !important;
+        justify-content: flex-start !important;
+        min-height: calc(100dvh - 64px) !important;
+    }
+
+    .gamificacao-abas-topo {
+        flex-wrap: wrap;
+        justify-content: center;
+        max-width: 100%;
+        border-radius: 14px;
+    }
+
+    .aba-gamificacao-btn {
+        padding: 6px 12px;
+        font-size: 0.78rem;
+    }
+
+    .painel-revisao-anterior {
+        width: 100%;
+        padding: 0 0.9rem;
+        margin: 1rem auto 3rem auto;
+    }
+
+    .desafio-header {
+        margin-bottom: 1.25rem;
+        width: 100%;
+    }
+
+    .desafio-enunciado {
+        font-size: 1.05rem;
+        margin-bottom: 1.25rem;
+        padding: 0 0.25rem;
+    }
+
+    .desafio-chip {
+        min-height: 50px;
+        padding: 0.75rem 0.9rem;
+        font-size: 0.9rem;
+    }
+
+    .desafio-linha-codigo {
+        padding: 0.75rem 0.9rem;
+        font-size: 0.85rem;
+        gap: 0.65rem;
+    }
+
+    .desafio-lacunas-box {
+        padding: 1rem 0.9rem;
+        font-size: 0.95rem;
+        line-height: 2;
+    }
+
+    .desafio-item-ordem {
+        padding: 0.75rem 0.9rem;
+        font-size: 0.88rem;
+        gap: 0.6rem;
+        flex-wrap: wrap;
+        box-sizing: border-box;
+    }
+
+    .desafio-item-ordem .btn-subir,
+    .desafio-item-ordem .btn-descer {
+        min-width: 38px;
+        min-height: 38px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .desafio-acoes {
+        width: 100%;
+    }
+
+    .desafio-btn-verificar {
+        width: 100%;
+        max-width: 360px;
+        justify-content: center;
+        padding: 0.85rem 1.25rem;
+        font-size: 0.98rem;
+    }
+
     .desafio-banner-feedback {
         flex-direction: column;
         align-items: stretch;
+        gap: 0.85rem;
     }
+
+    .licao-dialogo.com-gamificacao .desafio-banner-feedback {
+        padding: 1rem 1rem calc(1rem + env(safe-area-inset-bottom, 0px));
+    }
+
     .desafio-btn-proximo {
         width: 100%;
+    }
+
+    .btn-concluir-gamificacao {
+        width: 100%;
+        max-width: 360px;
+        justify-content: center;
+        font-size: 0.95rem !important;
+        padding: 12px 18px !important;
     }
 }
 
