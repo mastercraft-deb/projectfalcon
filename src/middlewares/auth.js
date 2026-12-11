@@ -6,7 +6,7 @@ import { assincrono } from '../lib/http.js';
 // Uma pessoa pode ser aluno e professor ao mesmo tempo (papeis); "tipo" é o papel principal.
 export async function buscarPerfil(id) {
     const { rows } = await db.query(`
-        SELECT u.id, u.nome, u.sobrenome, u.e_mail, u.usuario, u.foto_de_perfil,
+        SELECT u.id, u.nome, u.nickname, u.e_mail, u.usuario, u.foto_de_perfil,
                EXISTS (SELECT 1 FROM professor p WHERE p.fk_usuario_id = u.id) AS professor,
                EXISTS (SELECT 1 FROM aluno a     WHERE a.fk_usuario_id = u.id) AS aluno,
                EXISTS (SELECT 1 FROM adm d       WHERE d.fk_usuario_id = u.id) AS adm,
@@ -19,8 +19,8 @@ export async function buscarPerfil(id) {
     const papeis = { professor: Boolean(u.professor), aluno: Boolean(u.aluno), adm: Boolean(u.adm) }; // EXISTS volta 0/1
     return {
         id: u.id,
-        nome: `${u.nome} ${u.sobrenome}`.trim(),   // nome completo, como o site espera
-        sobrenome: u.sobrenome,
+        nome: u.nome,
+        nickname: u.nickname,
         email: u.e_mail,
         usuario: u.usuario,
         foto_de_perfil: u.foto_de_perfil ?? null,

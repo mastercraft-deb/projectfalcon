@@ -1,7 +1,7 @@
 @charset "UTF-8";
 
 /* =====================================================
-   COMUNIDADE (pages/community.html)
+   COMUNIDADE / FÓRUM (pages/community.html)
    Carregado DEPOIS do style.css, que fornece as variáveis
    --cor1 ... --cor5 e a fonte global.
 
@@ -12,6 +12,10 @@
 body {
     margin: 0;
     padding: 1rem 1.25rem;
+}
+
+[hidden] {
+    display: none !important;
 }
 
 /* Texto só para leitores de tela */
@@ -27,7 +31,7 @@ body {
     border: 0;
 }
 
-/* ---------- Estrutura: título, lista (rola) e caixa de escrever ---------- */
+/* ---------- Estrutura principal ---------- */
 .comunidade {
     --borda: 2px solid var(--cor4);
     --raio: 14px;
@@ -39,10 +43,10 @@ body {
     flex-direction: column;
     gap: 0.75rem;
     height: calc(100vh - 2rem);
-    height: calc(100svh - 2rem);   /* o iframe tem a altura da área; só a lista rola */
+    height: calc(100svh - 2rem);
 }
 
-/* ---------- Abas: um chat por curso ---------- */
+/* ---------- Abas: Geral + um fórum por curso desbloqueado ---------- */
 .chats {
     display: flex;
     flex-wrap: wrap;
@@ -52,7 +56,7 @@ body {
 .aba {
     display: inline-flex;
     align-items: center;
-    gap: 0.3rem;
+    gap: 0.35rem;
     padding: 0.35rem 0.9rem;
     border: 2px solid var(--cor2);
     border-radius: 999px;
@@ -86,13 +90,156 @@ body {
     outline-offset: 2px;
 }
 
-.chat-descricao {
-    margin: -0.25rem 0 0;
-    color: var(--texto-suave);
-    font-size: 0.85rem;
+.aba-contagem {
+    padding: 0.05rem 0.45rem;
+    border-radius: 999px;
+    background-color: rgba(255, 255, 255, 0.14);
+    font-size: 0.75rem;
 }
 
-/* Área das mensagens (a lista rola dentro dela) */
+.aba[aria-selected="true"] .aba-contagem {
+    background-color: rgba(30, 0, 63, 0.18);
+    color: #1e003f;
+}
+
+/* ---------- Cabeçalho do fórum + botão Novo tópico ---------- */
+.forum-cabecalho {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.6rem;
+}
+
+.chat-descricao {
+    margin: 0;
+    color: var(--texto-suave);
+    font-size: 0.9rem;
+}
+
+.btn-novo-topico,
+.btn-publicar {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.45rem 0.95rem;
+    border: 2px solid var(--cor3);
+    border-radius: 999px;
+    background-color: var(--cor3);
+    color: #1e003f;
+    font-size: 0.88rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: transform 0.12s ease, border-color 0.15s ease;
+}
+
+.btn-novo-topico .material-symbols-outlined,
+.btn-publicar .material-symbols-outlined {
+    font-size: 1.1rem;
+    color: #1e003f;
+}
+
+.btn-novo-topico:hover,
+.btn-publicar:hover {
+    border-color: #fff;
+}
+
+/* ---------- Formulário de Novo tópico ---------- */
+.novo-topico-form {
+    display: flex;
+    flex-direction: column;
+    gap: 0.65rem;
+    padding: 0.9rem 1rem;
+    border: 2px solid var(--cor3);
+    border-radius: var(--raio);
+    background-color: rgba(30, 0, 63, 0.85);
+}
+
+.novo-topico-topo {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+}
+
+.novo-topico-titulo {
+    margin: 0;
+    font-size: 1.05rem;
+    color: var(--cor3);
+}
+
+.novo-topico-campo {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+}
+
+.novo-topico-label {
+    font-size: 0.84rem;
+    color: var(--texto-suave);
+}
+
+.novo-topico-form input,
+.novo-topico-form textarea {
+    box-sizing: border-box;
+    width: 100%;
+    padding: 0.55rem 0.75rem;
+    border: 2px solid var(--cor2);
+    border-radius: 10px;
+    background-color: rgba(61, 52, 139, 0.45);
+    font-size: 0.96rem;
+    line-height: 1.35;
+}
+
+.novo-topico-form textarea {
+    resize: vertical;
+    min-height: 4.5rem;
+}
+
+.novo-topico-form input::placeholder,
+.novo-topico-form textarea::placeholder {
+    color: var(--texto-suave);
+}
+
+.novo-topico-acoes {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.5rem;
+}
+
+/* ---------- Banner informativo (login / bloqueio) ---------- */
+.forum-aviso-banner {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.6rem;
+    padding: 0.65rem 0.95rem;
+    border: 1px solid var(--cor3);
+    border-radius: 12px;
+    background-color: rgba(247, 184, 1, 0.14);
+    font-size: 0.9rem;
+}
+
+.forum-login-link {
+    display: inline-block;
+    padding: 0.3rem 0.85rem;
+    border-radius: 999px;
+    background-color: var(--cor3);
+    color: #1e003f;
+    font-weight: 700;
+    font-size: 0.84rem;
+    text-decoration: none;
+}
+
+.forum-erro {
+    margin: 0.25rem 0 0;
+    color: #ff9e96;
+    font-size: 0.86rem;
+    font-weight: 700;
+}
+
+/* ---------- Painéis ---------- */
 .painel {
     flex: 1 1 auto;
     display: flex;
@@ -100,20 +247,169 @@ body {
     min-height: 0;
 }
 
-.mensagens {
+/* ---------- Lista de Tópicos (Visão 1) ---------- */
+.topicos {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 0.7rem;
+    min-height: 0;
+    margin: 0;
+    padding: 0 0 4.5rem;
+    list-style: none;
+    overflow-y: auto;
+}
+
+.topico-card {
+    border: var(--borda);
+    border-radius: var(--raio);
+    background-color: var(--fundo-cartao);
+    transition: border-color 0.15s ease, transform 0.12s ease, background-color 0.15s ease;
+}
+
+.topico-card:hover {
+    border-color: var(--cor3);
+    background-color: rgba(61, 52, 139, 0.58);
+}
+
+.topico-card-botao {
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+    width: 100%;
+    padding: 0.9rem 1rem;
+    border: 0;
+    border-radius: var(--raio);
+    background: none;
+    text-align: left;
+    cursor: pointer;
+}
+
+.topico-card-topo {
+    display: flex;
+    align-items: center;
+    gap: 0.7rem;
+}
+
+.topico-card-titulo {
+    margin: 0.15rem 0 0;
+    font-size: 1.12rem;
+    font-weight: 700;
+    color: var(--cor3);
+    line-height: 1.3;
+}
+
+.topico-card-resumo {
+    margin: 0;
+    color: var(--texto-suave);
+    font-size: 0.93rem;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+}
+
+.topico-card-rodape {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-top: 0.2rem;
+    padding-top: 0.45rem;
+    border-top: 1px solid var(--linha-suave);
+    font-size: 0.84rem;
+    color: var(--texto-suave);
+}
+
+.topico-respostas-cont {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+}
+
+.topico-respostas-cont .material-symbols-outlined {
+    font-size: 1rem;
+    color: var(--cor3);
+}
+
+.topico-abrir-dica {
+    color: var(--cor3);
+    font-weight: 700;
+}
+
+/* ---------- Visão 2: Tópico aberto + Respostas ---------- */
+.visao-topico {
+    gap: 0.7rem;
+}
+
+.topico-barra-voltar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+}
+
+.btn-voltar-topicos {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.35rem 0.85rem;
+    border: 2px solid var(--cor2);
+    border-radius: 999px;
+    background-color: var(--fundo-cartao);
+    font-size: 0.88rem;
+    cursor: pointer;
+}
+
+.btn-voltar-topicos:hover {
+    border-color: var(--cor3);
+}
+
+.btn-voltar-topicos .material-symbols-outlined {
+    font-size: 1.05rem;
+}
+
+.topico-scroll {
     flex: 1 1 auto;
     display: flex;
     flex-direction: column;
     gap: 0.75rem;
     min-height: 0;
-    margin: 0;
-    padding: 0;
-    list-style: none;
     overflow-y: auto;
+    padding-right: 0.15rem;
+}
+
+.topico-principal {
+    border-color: var(--cor3);
+    background-color: rgba(61, 52, 139, 0.52);
+}
+
+.topico-detalhe-titulo {
+    margin: 0.45rem 0 0.25rem;
+    font-size: 1.25rem;
+    font-weight: 700;
+    color: var(--cor3);
+    line-height: 1.3;
+}
+
+.respostas-secao-titulo {
+    margin: 0.2rem 0 0;
+    font-size: 0.95rem;
+    color: var(--texto-suave);
+    font-weight: 700;
+}
+
+.mensagens {
+    display: flex;
+    flex-direction: column;
+    gap: 0.65rem;
+    margin: 0;
+    padding: 0 0 0.5rem;
+    list-style: none;
 }
 
 .mensagens-vazio {
     margin: auto;
+    padding: 1.5rem 0.75rem;
+    text-align: center;
     color: var(--texto-suave);
 }
 
@@ -130,36 +426,30 @@ body {
     font-weight: 700;
 }
 
-/* ---------- Mensagem ---------- */
+.avatar-pq {
+    width: 34px;
+    height: 34px;
+    font-size: 0.95rem;
+}
+
+/* ---------- Cartão de mensagem (tópico aberto / resposta) ---------- */
 .mensagem {
     display: grid;
     grid-template-columns: 44px minmax(0, 1fr);
     column-gap: 0.8rem;
-    padding: 0.8rem 1rem;
+    padding: 0.85rem 1rem;
     border: var(--borda);
     border-radius: var(--raio);
     background-color: var(--fundo-cartao);
 }
 
-/* Só a mensagem que acabou de ser enviada anima ao entrar */
 .mensagem.nova {
     animation: mensagem-entrar 0.25s ease;
 }
 
-.mensagem:focus-visible {
-    outline: 3px solid var(--cor3);
-    outline-offset: 2px;
-}
-
-/* Mensagem escrita por você */
 .mensagem.minha {
     border-color: var(--cor3);
     background-color: rgba(61, 52, 139, 0.55);
-}
-
-/* Piscada ao pular para a mensagem original de uma resposta */
-.mensagem.destacada {
-    animation: mensagem-destacar 1.3s ease;
 }
 
 .mensagem-corpo {
@@ -170,11 +460,16 @@ body {
     display: flex;
     flex-wrap: wrap;
     align-items: baseline;
-    gap: 0.2rem 0.6rem;
+    gap: 0.2rem 0.55rem;
 }
 
 .mensagem-nick {
-    font-size: 1.05rem;
+    font-size: 1.02rem;
+}
+
+.autor-handle {
+    font-size: 0.82rem;
+    color: var(--texto-suave);
 }
 
 .selo-voce {
@@ -192,49 +487,13 @@ body {
 }
 
 .mensagem-texto {
-    margin: 0.35rem 0 0;
-    line-height: 1.4;
-    white-space: pre-wrap;          /* respeita as quebras de linha digitadas */
+    margin: 0.4rem 0 0;
+    line-height: 1.45;
+    white-space: pre-wrap;
     overflow-wrap: anywhere;
 }
 
-/* Trecho da mensagem original, dentro de uma resposta */
-.citacao {
-    display: block;
-    box-sizing: border-box;
-    width: 100%;
-    margin-top: 0.45rem;
-    padding: 0.35rem 0.6rem;
-    border: 0;
-    border-left: 3px solid var(--cor2);
-    border-radius: 6px;
-    background-color: rgba(255, 255, 255, 0.07);
-    text-align: left;
-    cursor: pointer;
-}
-
-.citacao-apagada {
-    cursor: default;
-    font-style: italic;
-    color: var(--texto-suave);
-}
-
-.citacao-nome {
-    display: block;
-    color: var(--cor3);
-    font-size: 0.8rem;
-}
-
-.citacao-texto {
-    display: block;
-    overflow: hidden;
-    color: var(--texto-suave);
-    font-size: 0.85rem;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-/* ---------- Botões da mensagem (Responder / Apagar) ---------- */
+/* ---------- Ações ---------- */
 .mensagem-acoes {
     display: flex;
     flex-wrap: wrap;
@@ -247,7 +506,7 @@ body {
     display: inline-flex;
     align-items: center;
     gap: 0.25rem;
-    padding: 0.2rem 0.65rem;
+    padding: 0.22rem 0.7rem;
     border: 1px solid var(--linha-suave);
     border-radius: 999px;
     background: none;
@@ -271,7 +530,7 @@ body {
 }
 
 .acao .material-symbols-outlined {
-    font-size: 1.1rem;
+    font-size: 1.05rem;
 }
 
 .confirmacao-texto {
@@ -279,51 +538,17 @@ body {
 }
 
 .acao:focus-visible,
-.citacao:focus-visible,
 .acao-icone:focus-visible,
 .enviar:focus-visible,
-.compositor textarea:focus-visible {
+.btn-novo-topico:focus-visible,
+.btn-publicar:focus-visible,
+.btn-voltar-topicos:focus-visible,
+.topico-card-botao:focus-visible,
+.compositor textarea:focus-visible,
+.novo-topico-form input:focus-visible,
+.novo-topico-form textarea:focus-visible {
     outline: 3px solid var(--cor3);
     outline-offset: 2px;
-}
-
-/* ---------- Caixa de escrever ---------- */
-.compositor {
-    flex: none;
-    margin-right: 5.5rem;           /* deixa livre o canto onde fica a foto de perfil da home */
-    padding: 0.6rem 0.75rem;
-    border: var(--borda);
-    border-radius: var(--raio);
-    background-color: var(--fundo-cartao);
-}
-
-.compositor-resposta {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    margin-bottom: 0.55rem;
-    padding: 0.3rem 0.4rem 0.3rem 0.6rem;
-    border-left: 3px solid var(--cor2);
-    border-radius: 6px;
-    background-color: rgba(255, 255, 255, 0.07);
-    font-size: 0.85rem;
-}
-
-.compositor-resposta-texto {
-    flex: 1;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-/* Sem esta linha o "display: flex" acima ganha do atributo hidden e a barra aparece sempre */
-.compositor-resposta[hidden] {
-    display: none;
-}
-
-#resposta-resumo {
-    color: var(--texto-suave);
 }
 
 .acao-icone {
@@ -341,6 +566,16 @@ body {
 
 .acao-icone:hover {
     background-color: rgba(255, 255, 255, 0.15);
+}
+
+/* ---------- Caixa de escrever resposta ---------- */
+.compositor {
+    flex: none;
+    margin-right: 5.5rem;           /* deixa livre o canto onde fica a foto de perfil da home */
+    padding: 0.6rem 0.75rem;
+    border: var(--borda);
+    border-radius: var(--raio);
+    background-color: var(--fundo-cartao);
 }
 
 .compositor-linha {
@@ -394,19 +629,16 @@ body {
     to   { opacity: 1; transform: translateY(0); }
 }
 
-@keyframes mensagem-destacar {
-    0%, 60% { box-shadow: 0 0 0 3px var(--cor3); }
-    100%    { box-shadow: 0 0 0 3px transparent; }
-}
-
 @media (prefers-reduced-motion: reduce) {
-    .mensagem.nova,
-    .mensagem.destacada {
+    .mensagem.nova {
         animation: none;
     }
 
     .acao,
-    .aba {
+    .aba,
+    .topico-card,
+    .btn-novo-topico,
+    .btn-publicar {
         transition: none;
     }
 }

@@ -1,7 +1,7 @@
 -- =====================================================================
 -- Galea: plataforma de cursos gamificada
 -- Banco: MariaDB 10.4+ (também roda em MySQL 8.0.16+)
--- Estado FINAL do modelo (já inclui nome/sobrenome, slug, nível, tempo,
+-- Estado FINAL do modelo (já inclui nome/nickname, slug, nível, tempo,
 -- quiz com alternativas certas/erradas, ordem de alternativas etc.).
 --
 -- COMO USAR
@@ -20,13 +20,13 @@ SET NAMES utf8mb4;
 -- ---------------------------------------------------------------------
 -- USUÁRIOS E ESPECIALIZAÇÕES (chave compartilhada)
 -- Uma pessoa pode estar em mais de uma (ex.: professor e aluno).
--- E-mail e usuário: a collation "ci" já ignora maiúsculas/minúsculas.
+-- E-mail, nickname e usuário: a collation "ci" já ignora maiúsculas/minúsculas.
 -- ---------------------------------------------------------------------
 
 CREATE TABLE usuario (
   id              INT          NOT NULL AUTO_INCREMENT,
   nome            VARCHAR(80)  NOT NULL,
-  sobrenome       VARCHAR(80)  NOT NULL,
+  nickname        VARCHAR(80)  NOT NULL,
   e_mail          VARCHAR(255) NOT NULL,
   usuario         VARCHAR(50)  NULL,                 -- nome de usuário (opcional)
   senha           VARCHAR(255) NOT NULL,             -- HASH bcrypt, nunca a senha
@@ -35,6 +35,7 @@ CREATE TABLE usuario (
   criado_em       TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
   UNIQUE KEY uq_usuario_e_mail (e_mail),
+  UNIQUE KEY uq_usuario_nickname (nickname),
   UNIQUE KEY uq_usuario_usuario (usuario)            -- NULL se repete à vontade
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 

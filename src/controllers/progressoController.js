@@ -1,5 +1,6 @@
 import db from '../db/connection.js';
 import { CATALOGO_CURSOS, xpDaAula } from './cursosController.js';
+import { garantirForumDoCurso } from './forumController.js';
 
 // Garante a linha de aluno (um professor que estuda também vira aluno).
 async function garantirAluno(conn, usuarioId) {
@@ -119,6 +120,7 @@ export async function concluirAula(req, res, next) {
 
             if (primeiraVez) {
                 await conn.query('UPDATE aluno SET xp = xp + $1 WHERE fk_usuario_id = $2', [xp, usuarioId]);
+                await garantirForumDoCurso(conn, curso_id);
 
                 const cursoDbId = await idDoCurso(conn, curso_id);
                 if (cursoDbId) {

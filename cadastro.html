@@ -289,15 +289,15 @@
 
             <h3 class="fw-normal mb-3 pb-2 cadastro-titulo" style="letter-spacing: 1px;">Cadastro</h3>
 
-            <!-- Nome e Sobrenome lado a lado -->
+            <!-- Nome e Nickname lado a lado -->
             <div class="row g-2 mb-2">
               <div class="col-6">
                 <label class="form-label" for="cad-nome">Nome</label>
                 <input type="text" id="cad-nome" name="nome" class="form-control form-control-lg" placeholder="Ex: Ana" required autocomplete="given-name" />
               </div>
               <div class="col-6">
-                <label class="form-label" for="cad-sobrenome">Sobrenome</label>
-                <input type="text" id="cad-sobrenome" name="sobrenome" class="form-control form-control-lg" placeholder="Ex: Silva" required autocomplete="family-name" />
+                <label class="form-label" for="cad-nickname">Nickname</label>
+                <input type="text" id="cad-nickname" name="nickname" class="form-control form-control-lg" placeholder="Ex: anasilva" required autocomplete="nickname" />
               </div>
             </div>
 
@@ -463,7 +463,7 @@
 
     const form = document.getElementById('form-cadastro');
     const nomeInput = document.getElementById('cad-nome');
-    const sobrenomeInput = document.getElementById('cad-sobrenome');
+    const nicknameInput = document.getElementById('cad-nickname');
     const emailInput = document.getElementById('cad-email');
     const senhaInput = document.getElementById('cad-senha');
     const confirmarInput = document.getElementById('cad-confirmar-senha');
@@ -476,6 +476,12 @@
         if (!nomeInput.value.trim()) {
             erroConfirmar.textContent = 'Por favor, digite seu nome.';
             nomeInput.focus();
+            return;
+        }
+
+        if (!nicknameInput.value.trim()) {
+            erroConfirmar.textContent = 'Por favor, digite seu nickname.';
+            nicknameInput.focus();
             return;
         }
 
@@ -504,7 +510,7 @@
                 credentials: 'include',
                 body: JSON.stringify({
                     nome: nomeInput.value.trim(),
-                    sobrenome: sobrenomeInput.value.trim(),
+                    nickname: nicknameInput.value.trim(),
                     email: emailInput.value.trim(),
                     senha: senhaInput.value,
                     tipo: selectTipo.value
@@ -525,7 +531,7 @@
                     if (dados.usuario) {
                         localStorage.setItem('galea_usuario', JSON.stringify(dados.usuario));
                     }
-                    localStorage.setItem('galea_nome_perfil', dados.usuario?.nome || `${nomeInput.value.trim()} ${sobrenomeInput.value.trim()}`.trim());
+                    localStorage.setItem('galea_nome_perfil', dados.usuario?.nome || nomeInput.value.trim());
                     localStorage.setItem('galea_usuario_xp', '0');
                     localStorage.setItem('galea_meus_cursos', '[]');
                     localStorage.setItem('galea_aulas_concluidas', '{}');
@@ -536,7 +542,7 @@
             }
         } catch (redeErr) {
             try {
-                localStorage.setItem('galea_nome_perfil', `${nomeInput.value.trim()} ${sobrenomeInput.value.trim()}`.trim());
+                localStorage.setItem('galea_nome_perfil', nomeInput.value.trim());
                 localStorage.setItem('galea_usuario_xp', '0');
                 localStorage.setItem('galea_meus_cursos', '[]');
                 localStorage.setItem('galea_aulas_concluidas', '{}');

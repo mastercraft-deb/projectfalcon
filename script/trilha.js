@@ -67,7 +67,7 @@
     document.title = trilha.titulo + ' - Galea';
     titulo.textContent = trilha.titulo;
     voltar.href = curso.pagina;
-    chatTitulo.textContent = 'Chat de ' + curso.nome;
+    chatTitulo.textContent = 'Fórum de ' + curso.nome;
 
     // Cabeçalho: miniatura do curso e "Módulo X de Y".
     // Hoje cada curso tem um único módulo (a trilha inteira). Quando os botões "Adicionar módulo"
@@ -741,8 +741,8 @@
         barra.setAttribute('aria-valuenow', porcentagem);
         if (percentualEl) percentualEl.textContent = porcentagem;
 
-        const noMeusCursos = GaleaCursos.estaNosMeus(cursoId);
-        atualizarChat(noMeusCursos);
+        const liberadoForum = concluidasQtd > 0;
+        atualizarChat(liberadoForum);
 
         // Centraliza a aula atual na tela ao abrir pela primeira vez
         if (primeiraVez) {
@@ -755,15 +755,15 @@
         }
     }
 
-    // ---------- cartão do chat (lado direito) ----------
-    function atualizarChat(noMeusCursos) {
-        if (noMeusCursos) {
-            chatTexto.textContent = 'Converse com quem também está fazendo ' + curso.nome + ': tire dúvidas e responda às mensagens da turma.';
-            chatBotao.replaceChildren(document.createTextNode('Abrir chat'));
+    // ---------- cartão do fórum (lado direito) ----------
+    function atualizarChat(liberado) {
+        if (liberado) {
+            chatTexto.textContent = 'Participe do fórum de ' + curso.nome + ': crie tópicos, tire dúvidas e responda à turma.';
+            chatBotao.replaceChildren(document.createTextNode('Abrir fórum'));
             chatBotao.dataset.acao = 'abrir';
             chatBotao.removeAttribute('aria-disabled');
         } else {
-            chatTexto.textContent = 'O chat deste curso será liberado assim que você concluir a sua primeira lição na trilha.';
+            chatTexto.textContent = 'O fórum deste curso será liberado assim que você concluir a sua primeira atividade na trilha.';
             chatBotao.replaceChildren(icone('lock'), document.createTextNode('Complete a 1ª lição'));
             chatBotao.dataset.acao = 'iniciar';
         }
