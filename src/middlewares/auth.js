@@ -22,7 +22,6 @@ export async function buscarPerfil(id) {
         nome: u.nome,
         nickname: u.nickname,
         email: u.e_mail,
-        usuario: u.usuario,
         foto_de_perfil: u.foto_de_perfil ?? null,
         xp_total: Number(u.xp),
         tipo: papeis.adm ? 'admin' : papeis.professor ? 'professor' : 'aluno',

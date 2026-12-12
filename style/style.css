@@ -299,6 +299,34 @@
     }
 }
 
+@media (max-width: 600px) {
+    .pagina-home {
+        --largura-lateral: 56px;
+        --altura-topo: 64px;
+    }
+
+    .lateral-marca {
+        height: 70px;
+    }
+
+    .lateral-marca img {
+        width: 34px;
+        height: 34px;
+    }
+
+    .topo {
+        padding: 0 0.75rem;
+        gap: 0.75rem;
+    }
+
+    .perfil-rapido {
+        right: 0.9rem;
+        bottom: 0.9rem;
+        width: 46px;
+        height: 46px;
+    }
+}
+
 /* ---------- Menu lateral recolhível ----------
    O botão na divisa do menu (home.js) liga/desliga a classe .lateral-recolhida no <body>:
    o menu vira uma faixa só com ícones (mesmo visual da tela estreita) e o conteúdo ganha espaço. */

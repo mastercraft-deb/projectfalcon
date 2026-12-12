@@ -292,8 +292,8 @@
             <!-- Nome e Nickname lado a lado -->
             <div class="row g-2 mb-2">
               <div class="col-6">
-                <label class="form-label" for="cad-nome">Nome</label>
-                <input type="text" id="cad-nome" name="nome" class="form-control form-control-lg" placeholder="Ex: Ana" required autocomplete="given-name" />
+                <label class="form-label" for="cad-nome">Nome completo</label>
+                <input type="text" id="cad-nome" name="nome_completo" class="form-control form-control-lg" placeholder="Ex: Ana Silva" required autocomplete="name" maxlength="160" />
               </div>
               <div class="col-6">
                 <label class="form-label" for="cad-nickname">Nickname</label>
@@ -473,8 +473,11 @@
         e.preventDefault();
         erroConfirmar.textContent = '';
 
-        if (!nomeInput.value.trim()) {
-            erroConfirmar.textContent = 'Por favor, digite seu nome.';
+        const nomeCompleto = nomeInput.value.trim();
+        const nickname = nicknameInput.value.trim();
+
+        if (!nomeCompleto) {
+            erroConfirmar.textContent = 'Por favor, digite seu nome completo.';
             nomeInput.focus();
             return;
         }

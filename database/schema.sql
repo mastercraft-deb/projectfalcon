@@ -28,7 +28,6 @@ CREATE TABLE usuario (
   nome            VARCHAR(80)  NOT NULL,
   nickname        VARCHAR(80)  NOT NULL,
   e_mail          VARCHAR(255) NOT NULL,
-  usuario         VARCHAR(50)  NULL,                 -- nome de usuário (opcional)
   senha           VARCHAR(255) NOT NULL,             -- HASH bcrypt, nunca a senha
   foto_de_perfil  MEDIUMTEXT   NULL,                 -- imagem em base64 (data:image/...) ou caminho
   ativo           BOOLEAN      NOT NULL DEFAULT TRUE,
