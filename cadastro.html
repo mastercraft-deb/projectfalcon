@@ -289,7 +289,7 @@
 
             <h3 class="fw-normal mb-3 pb-2 cadastro-titulo" style="letter-spacing: 1px;">Cadastro</h3>
 
-            <!-- Nome completo e Nickname lado a lado -->
+            <!-- Nome e Nickname lado a lado -->
             <div class="row g-2 mb-2">
               <div class="col-6">
                 <label class="form-label" for="cad-nome">Nome completo</label>
@@ -297,7 +297,7 @@
               </div>
               <div class="col-6">
                 <label class="form-label" for="cad-nickname">Nickname</label>
-                <input type="text" id="cad-nickname" name="nickname" class="form-control form-control-lg" placeholder="Ex: ana_silva" required autocomplete="username" maxlength="50" />
+                <input type="text" id="cad-nickname" name="nickname" class="form-control form-control-lg" placeholder="Ex: anasilva" required autocomplete="nickname" />
               </div>
             </div>
 
@@ -482,14 +482,8 @@
             return;
         }
 
-        if (!nickname) {
-            erroConfirmar.textContent = 'Por favor, escolha um nickname.';
-            nicknameInput.focus();
-            return;
-        }
-
-        if (nickname.length < 3 || /\s/.test(nickname)) {
-            erroConfirmar.textContent = 'O nickname deve ter no mínimo 3 caracteres e não pode conter espaços.';
+        if (!nicknameInput.value.trim()) {
+            erroConfirmar.textContent = 'Por favor, digite seu nickname.';
             nicknameInput.focus();
             return;
         }
@@ -518,8 +512,8 @@
                 headers: { 'Content-Type': 'application/json' },
                 credentials: 'include',
                 body: JSON.stringify({
-                    nome_completo: nomeCompleto,
-                    nickname,
+                    nome: nomeInput.value.trim(),
+                    nickname: nicknameInput.value.trim(),
                     email: emailInput.value.trim(),
                     senha: senhaInput.value,
                     tipo: selectTipo.value
@@ -540,7 +534,7 @@
                     if (dados.usuario) {
                         localStorage.setItem('galea_usuario', JSON.stringify(dados.usuario));
                     }
-                    localStorage.setItem('galea_nome_perfil', dados.usuario?.nome || nomeCompleto);
+                    localStorage.setItem('galea_nome_perfil', dados.usuario?.nome || nomeInput.value.trim());
                     localStorage.setItem('galea_usuario_xp', '0');
                     localStorage.setItem('galea_meus_cursos', '[]');
                     localStorage.setItem('galea_aulas_concluidas', '{}');
@@ -551,7 +545,7 @@
             }
         } catch (redeErr) {
             try {
-                localStorage.setItem('galea_nome_perfil', nomeCompleto);
+                localStorage.setItem('galea_nome_perfil', nomeInput.value.trim());
                 localStorage.setItem('galea_usuario_xp', '0');
                 localStorage.setItem('galea_meus_cursos', '[]');
                 localStorage.setItem('galea_aulas_concluidas', '{}');

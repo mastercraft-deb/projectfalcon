@@ -9,8 +9,10 @@ import cursosRoutes from './src/routes/cursosRoutes.js';
 import trilhasRoutes from './src/routes/trilhasRoutes.js';
 import progressoRoutes from './src/routes/progressoRoutes.js';
 import professorRoutes from './src/routes/professorRoutes.js';
+import forumRoutes from './src/routes/forumRoutes.js';
 import { errorHandler } from './src/middlewares/errorHandler.js';
 import { testarConexao } from './src/db/connection.js';
+import { PASTA_UPLOADS } from './src/lib/uploads.js';
 
 dotenv.config();
 
@@ -31,6 +33,7 @@ app.use('/api/cursos', cursosRoutes);
 app.use('/api/trilhas', trilhasRoutes);
 app.use('/api/progresso', progressoRoutes);
 app.use('/api/professor', professorRoutes);
+app.use('/api/forum', forumRoutes);
 
 // Bloqueio de segurança: restringe acesso público a arquivos internos e de configuração
 app.use((req, res, next) => {
@@ -50,7 +53,8 @@ app.use((req, res, next) => {
     next();
 });
 
-// Servir arquivos estáticos do front-end na mesma origem
+// Servir arquivos enviados (uploads) e arquivos estáticos do front-end na mesma origem
+app.use('/uploads', express.static(PASTA_UPLOADS));
 app.use(express.static(__dirname));
 
 // Rota raiz entrega o index.html

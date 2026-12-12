@@ -1,25 +1,18 @@
 // API do painel do professor. Tudo aqui exige login de professor, e cada
 // operação confere se o curso pertence a quem está logado.
 import { Router } from 'express';
-import express from 'express';
-import fs from 'node:fs/promises';
-import path from 'node:path';
-import crypto from 'node:crypto';
-import { fileURLToPath } from 'node:url';
 
 import pool from '../db/connection.js';
 import { exigirProfessor } from '../middlewares/auth.js';
 import { assincrono, idInteiro } from '../lib/http.js';
 import { montarModulos } from '../lib/arvore.js';
+import { middlewareUploadImagem, salvarImagemUpload } from '../lib/uploads.js';
 import {
     slugify, validarCurso, validarConteudo, validarTituloEstrutura, validarRecompensa,
 } from '../lib/validacao.js';
 
 const router = Router();
 router.use(exigirProfessor);
-
-const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const PASTA_UPLOADS = path.join(RAIZ, 'uploads');
 
 // ---------------------------------------------------------------------
 // Conferência de dono: o :id da rota precisa pertencer a um curso do professor.
@@ -324,31 +317,16 @@ router.post('/conteudos/:id/mover', ...rotaMover('conteudo'));
 // O tipo do arquivo é decidido pelos primeiros bytes, nunca pelo nome ou pelo Content-Type.
 // Os arquivos ficam em uploads/cursos/<id>/<uuid>.<ext>; o banco guarda só o caminho.
 // ---------------------------------------------------------------------
-function detectarImagem(b) {
-    if (b.length > 12 && b[0] === 0x89 && b.toString('latin1', 1, 4) === 'PNG') return 'png';
-    if (b.length > 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return 'jpg';
-    if (b.length > 6 && b.toString('latin1', 0, 4) === 'GIF8') return 'gif';
-    if (b.length > 12 && b.toString('latin1', 0, 4) === 'RIFF' && b.toString('latin1', 8, 12) === 'WEBP') return 'webp';
-    return null;
-}
-
 router.post('/upload/imagem',
-    express.raw({ type: ['image/png', 'image/jpeg', 'image/gif', 'image/webp'], limit: '5mb' }),
+    middlewareUploadImagem,
     assincrono(async (req, res) => {
         const cursoId = idInteiro(req.query.curso);
         if (!cursoId) return erro400(res, 'Informe o curso.');
         const { rows } = await pool.query('SELECT 1 FROM curso WHERE id = $1 AND fk_professor_id = $2', [cursoId, req.usuario.id]);
         if (!rows[0]) return res.status(404).json({ erro: 'Não encontrado.' });
 
-        if (!Buffer.isBuffer(req.body) || !req.body.length) return erro400(res, 'Envie um arquivo PNG, JPG, GIF ou WEBP de até 5 MB.');
-        const ext = detectarImagem(req.body);
-        if (!ext) return erro400(res, 'Arquivo não é uma imagem PNG, JPG, GIF ou WEBP válida.');
-
-        const pasta = path.join(PASTA_UPLOADS, 'cursos', String(cursoId));
-        await fs.mkdir(pasta, { recursive: true });
-        const nome = `${crypto.randomUUID()}.${ext}`;
-        await fs.writeFile(path.join(pasta, nome), req.body);
-        res.status(201).json({ url: `/uploads/cursos/${cursoId}/${nome}` });
+        const { url } = await salvarImagemUpload(req.body, `cursos/${cursoId}`);
+        res.status(201).json({ url });
     }));
 
 export default router;

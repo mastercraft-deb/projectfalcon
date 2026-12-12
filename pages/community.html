@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Comunidade - Galea</title>
+    <title>Fórum e Comunidade - Galea</title>
     <link rel="icon" href="../images/logos/logo.png" type="image/png">
 
     <!-- Preferências (Configurações) valem para o site todo -->
@@ -21,39 +21,110 @@
 <body>
     <main class="comunidade">
 
-        <!-- Troca de chat: "Geral" + um chat por curso de Meus cursos (montado pelo script/comunidade.js) -->
-        <div class="chats" id="chats" role="tablist" aria-label="Chats da comunidade"></div>
-        <p class="chat-descricao" id="chat-descricao"></p>
+        <!-- Abas de fórum: "Geral" + um fórum por curso após a 1ª atividade -->
+        <div class="chats" id="chats" role="tablist" aria-label="Fóruns da comunidade"></div>
 
-        <!-- As mensagens do chat escolhido -->
-        <div class="painel" id="painel" role="tabpanel">
-            <ol class="mensagens" id="mensagens" aria-label="Mensagens do chat"></ol>
+        <!-- Barra do fórum atual: descrição + botão para criar novo tópico -->
+        <div class="forum-cabecalho" id="forum-cabecalho">
+            <p class="chat-descricao" id="chat-descricao"></p>
+            <button type="button" class="btn-novo-topico" id="btn-novo-topico" hidden>
+                <span class="material-symbols-outlined" aria-hidden="true">add</span>
+                Novo tópico
+            </button>
         </div>
 
-        <!-- Caixa para escrever. A faixa "Respondendo a..." só aparece ao clicar em Responder -->
-        <form class="compositor" id="compositor">
-            <div class="compositor-resposta" id="compositor-resposta" hidden>
-                <span class="material-symbols-outlined" aria-hidden="true">reply</span>
-                <span class="compositor-resposta-texto">
-                    Respondendo a <strong id="resposta-nome"></strong>:
-                    <span id="resposta-resumo"></span>
-                </span>
-                <button type="button" class="acao-icone" id="resposta-cancelar" aria-label="Cancelar resposta">
+        <!-- Formulário expansível para criar um novo tópico (com barra Markdown e upload de fotos) -->
+        <form class="novo-topico-form" id="form-novo-topico" novalidate hidden>
+            <div class="novo-topico-topo">
+                <h2 class="novo-topico-titulo">Criar novo tópico</h2>
+                <button type="button" class="acao-icone" id="novo-topico-fechar" aria-label="Fechar formulário de novo tópico">
                     <span class="material-symbols-outlined" aria-hidden="true">close</span>
                 </button>
             </div>
-
-            <div class="compositor-linha">
-                <img class="avatar" id="compositor-avatar" src="../images/avatar-default.webp" alt="">
-                <label class="sr-only" for="texto">Sua mensagem</label>
-                <textarea id="texto" rows="1" maxlength="500"
-                          placeholder="Escreva uma mensagem… (Enter envia, Shift+Enter quebra a linha)"></textarea>
-                <button type="submit" class="enviar" aria-label="Enviar mensagem">
-                    <span class="material-symbols-outlined" aria-hidden="true">send</span>
-                </button>
+            <div class="novo-topico-campo">
+                <label class="novo-topico-label" for="topico-titulo-input">Título</label>
+                <input type="text" id="topico-titulo-input" maxlength="150" required
+                       placeholder="Ex: Dúvida sobre a primeira aula">
+            </div>
+            <div class="novo-topico-campo novo-topico-campo-mensagem">
+                <label class="novo-topico-label" for="topico-texto-input">Mensagem (aceita Markdown e fotos até 5 MB)</label>
+                <div class="editor-md" id="editor-topico">
+                    <div class="md-barra" id="md-barra-topico" role="toolbar" aria-label="Formatação Markdown do tópico"></div>
+                    <textarea id="topico-texto-input" rows="8" maxlength="5000"
+                              placeholder="Escreva sua dúvida ou assunto para a turma… Use os botões acima para formatar em Markdown ou anexar fotos (até 5 MB)."></textarea>
+                    <div class="md-previa md-conteudo" id="md-previa-topico" hidden></div>
+                    <div class="anexos-previa" id="anexos-previa-topico" hidden></div>
+                </div>
+            </div>
+            <p class="forum-erro" id="novo-topico-erro" role="alert" hidden></p>
+            <div class="novo-topico-acoes">
+                <span class="editor-dica">PNG, JPG, GIF ou WEBP até 5 MB (máx. 4 fotos)</span>
+                <div class="novo-topico-botoes">
+                    <button type="button" class="acao" id="novo-topico-cancelar">Cancelar</button>
+                    <button type="submit" class="btn-publicar" id="novo-topico-enviar">Publicar tópico</button>
+                </div>
             </div>
         </form>
+
+        <!-- Banner informativo (login necessário ou fórum ainda bloqueado) -->
+        <div class="forum-aviso-banner" id="forum-aviso-banner" role="status" hidden>
+            <span id="forum-aviso-texto"></span>
+            <a class="forum-login-link" id="forum-login-link" href="../login.html" target="_top" hidden>Entrar na conta</a>
+        </div>
+
+        <!-- VISÃO 1: Lista de tópicos do fórum escolhido (carrega mais ao rolar) -->
+        <section class="painel" id="visao-topicos" role="tabpanel" aria-label="Tópicos do fórum">
+            <div class="topicos-scroll" id="topicos-scroll">
+                <ol class="topicos" id="lista-topicos" aria-label="Lista de tópicos"></ol>
+                <div class="topicos-rodape" id="topicos-rodape" aria-live="polite" hidden></div>
+            </div>
+        </section>
+
+        <!-- VISÃO 2: Tópico clicado + suas respostas + editor amplo para responder -->
+        <section class="painel visao-topico" id="visao-topico" aria-label="Discussão do tópico" hidden>
+            <div class="topico-barra-voltar">
+                <button type="button" class="btn-voltar-topicos" id="btn-voltar-topicos">
+                    <span class="material-symbols-outlined" aria-hidden="true">arrow_back</span>
+                    Voltar aos tópicos
+                </button>
+            </div>
+
+            <div class="topico-scroll" id="topico-scroll">
+                <article class="mensagem topico-principal" id="topico-detalhe"></article>
+
+                <h2 class="respostas-secao-titulo" id="respostas-titulo">Respostas</h2>
+                <ol class="mensagens respostas-lista" id="lista-respostas" aria-label="Respostas do tópico"></ol>
+            </div>
+
+            <form class="compositor" id="form-resposta" novalidate hidden>
+                <div class="editor-md" id="editor-resposta">
+                    <div class="md-barra" id="md-barra-resposta" role="toolbar" aria-label="Formatação Markdown da resposta"></div>
+                    <div class="compositor-linha">
+                        <img class="avatar" id="compositor-avatar" src="../images/avatar-default.webp" alt="">
+                        <label class="sr-only" for="texto">Sua resposta</label>
+                        <textarea id="texto" rows="4" maxlength="3000"
+                                  placeholder="Escreva sua resposta em Markdown… (Enter quebra linha, Ctrl+Enter envia)"></textarea>
+                        <div class="md-previa md-conteudo" id="md-previa-resposta" hidden></div>
+                        <button type="submit" class="enviar" id="btn-enviar-resposta" aria-label="Enviar resposta" title="Enviar resposta (Ctrl+Enter)">
+                            <span class="material-symbols-outlined" aria-hidden="true">send</span>
+                        </button>
+                    </div>
+                    <div class="anexos-previa" id="anexos-previa-resposta" hidden></div>
+                </div>
+                <p class="forum-erro" id="resposta-erro" role="alert" hidden></p>
+            </form>
+        </section>
+
     </main>
+
+    <!-- Visualização ampliada das fotos anexadas -->
+    <dialog class="foto-ampliada" id="forum-foto-dialogo" aria-label="Imagem anexada ampliada">
+        <img id="forum-foto-ampliada-img" src="" alt="">
+        <p class="foto-ampliada-legenda" id="forum-foto-ampliada-legenda"></p>
+        <button type="button" class="foto-fechar" id="forum-foto-fechar" aria-label="Fechar imagem">
+            <span class="material-symbols-outlined" aria-hidden="true">close</span>
+        </button>
+    </dialog>
 
     <!-- Aviso invisível para leitores de tela -->
     <p class="sr-only" id="aviso" aria-live="polite"></p>

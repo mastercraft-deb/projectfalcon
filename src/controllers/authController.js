@@ -30,24 +30,28 @@ function registrarErro(chave) {
 
 const duplicado = (err) => err?.code === 'ER_DUP_ENTRY';
 
+function mensagemDuplicado(err, padrao = 'Este e-mail já está cadastrado.') {
+    const msg = String(err?.sqlMessage ?? err?.message ?? '').toLowerCase();
+    if (msg.includes('nickname')) return 'Este nickname já está em uso.';
+    if (msg.includes('usuario')) return 'Este nome de usuário já está em uso.';
+    return padrao;
+}
+
 export async function cadastrar(req, res, next) {
     try {
         exigirSegredo(); // sem chave de sessão não cria conta pela metade
-        const { nome_completo, nome, nickname, email, senha, tipo } = req.body ?? {};
+        const { nome, nickname, email, senha, tipo } = req.body ?? {};
 
-        const nomeCompletoLimpo = String(nome_completo ?? nome ?? '').trim();
+        const nomeLimpo = String(nome ?? '').trim();
         const nicknameLimpo = String(nickname ?? '').trim();
         const emailLimpo = String(email ?? '').trim().toLowerCase();
         const senhaTexto = String(senha ?? '');
 
-        if (!nomeCompletoLimpo || !nicknameLimpo) {
-            return res.status(400).json({ erro: 'Informe nome completo e nickname.' });
+        if (!nomeLimpo || !nicknameLimpo) {
+            return res.status(400).json({ erro: 'Informe nome e nickname.' });
         }
-        if (nomeCompletoLimpo.length > 160) {
-            return res.status(400).json({ erro: 'Nome completo muito longo (máximo 160 caracteres).' });
-        }
-        if (nicknameLimpo.length < 3 || nicknameLimpo.length > 50 || /\s/.test(nicknameLimpo)) {
-            return res.status(400).json({ erro: 'O nickname deve ter entre 3 e 50 caracteres, sem espaços.' });
+        if (nomeLimpo.length > 80 || nicknameLimpo.length > 80) {
+            return res.status(400).json({ erro: 'Nome ou nickname muito longo.' });
         }
         if (!EMAIL_REGEX.test(emailLimpo) || emailLimpo.length > 255) {
             return res.status(400).json({ erro: 'E-mail inválido.' });
@@ -67,8 +71,8 @@ export async function cadastrar(req, res, next) {
         try {
             await client.query('START TRANSACTION');
             const r = await client.query(
-                `INSERT INTO usuario (nome_completo, nickname, e_mail, senha) VALUES ($1, $2, $3, $4) RETURNING id`,
-                [nomeCompletoLimpo, nicknameLimpo, emailLimpo, hash]
+                `INSERT INTO usuario (nome, nickname, e_mail, senha) VALUES ($1, $2, $3, $4) RETURNING id`,
+                [nomeLimpo, nicknameLimpo, emailLimpo, hash]
             );
             id = r.rows[0].id;
             const tabela = tipo === 'professor' ? 'professor' : 'aluno';
@@ -77,11 +81,7 @@ export async function cadastrar(req, res, next) {
         } catch (err) {
             await client.query('ROLLBACK');
             if (duplicado(err)) {
-                const msg = String(err?.sqlMessage || err?.message || '').toLowerCase();
-                if (msg.includes('nickname')) {
-                    return res.status(409).json({ erro: 'Este nickname já está em uso.' });
-                }
-                return res.status(409).json({ erro: 'Este e-mail já está cadastrado.' });
+                return res.status(409).json({ erro: mensagemDuplicado(err) });
             }
             throw err;
         } finally {
@@ -99,11 +99,11 @@ export async function cadastrar(req, res, next) {
 export async function login(req, res, next) {
     try {
         exigirSegredo();
-        // o login.html manda "usuario" (e-mail OU nome de usuário); "email" também é aceito
-        const identificador = String(req.body?.usuario ?? req.body?.email ?? '').trim().toLowerCase();
+        // o login.html manda "usuario" (e-mail OU nickname/usuário); "email" e "nickname" também são aceitos
+        const identificador = String(req.body?.usuario ?? req.body?.email ?? req.body?.nickname ?? '').trim().toLowerCase();
         const senha = String(req.body?.senha ?? '');
         if (!identificador || !senha) {
-            return res.status(400).json({ erro: 'Informe e-mail (ou usuário) e senha.' });
+            return res.status(400).json({ erro: 'Informe e-mail (ou nickname) e senha.' });
         }
 
         const chave = `${req.ip}|${identificador}`;
@@ -113,8 +113,8 @@ export async function login(req, res, next) {
 
         const { rows } = await db.query(
             `SELECT id, senha FROM usuario
-              WHERE (lower(e_mail) = $1 OR lower(nickname) = $1) AND ativo
-              ORDER BY (lower(e_mail) = $1) DESC LIMIT 1`, [identificador]);
+              WHERE (lower(e_mail) = $1 OR lower(nickname) = $1 OR lower(usuario) = $1) AND ativo
+              ORDER BY (lower(e_mail) = $1) DESC, (lower(nickname) = $1) DESC LIMIT 1`, [identificador]);
         const u = rows[0];
         const ok = await bcrypt.compare(senha.slice(0, 72), u ? u.senha : HASH_FALSO);
 
@@ -141,35 +141,34 @@ export function eu(req, res) {
     res.json({ usuario: req.usuario });
 }
 
-// PUT /api/auth/atualizar  { nome_completo?|nome?, nickname?, email?, foto_de_perfil?|foto?, senha_atual?, nova_senha? }
+// PUT /api/auth/atualizar  { nome?, nickname?, email?, foto_de_perfil?|foto?, senha_atual?, nova_senha? }
 export async function atualizarConta(req, res, next) {
     try {
         exigirSegredo();
         const id = req.usuario.id;
-        const { nome_completo, nome, nickname, email, senha_atual, nova_senha } = req.body ?? {};
+        const { nome, nickname, email, senha_atual, nova_senha } = req.body ?? {};
         const foto = req.body?.foto_de_perfil !== undefined ? req.body.foto_de_perfil : req.body?.foto;
 
         const campos = [];   // "coluna = ?"
         const valores = [];
         const alteracoes = [];
 
-        const nomeEntrada = nome_completo !== undefined ? nome_completo : nome;
-        if (nomeEntrada !== undefined && nomeEntrada !== null && String(nomeEntrada).trim() !== '') {
-            const nomeLimpo = String(nomeEntrada).trim();
-            if (nomeLimpo.length > 160) {
-                return res.status(400).json({ erro: 'Nome completo muito longo (máximo 160 caracteres).' });
+        if (nome !== undefined && nome !== null && String(nome).trim() !== '') {
+            const nomeLimpo = String(nome).trim();
+            if (nomeLimpo.length > 80) {
+                return res.status(400).json({ erro: 'Nome muito longo.' });
             }
-            campos.push('nome_completo = $?');
+            campos.push('nome = $?');
             valores.push(nomeLimpo);
             alteracoes.push('nome');
         }
 
         if (nickname !== undefined && nickname !== null && String(nickname).trim() !== '') {
             const nicknameLimpo = String(nickname).trim();
-            if (nicknameLimpo.length < 3 || nicknameLimpo.length > 50 || /\s/.test(nicknameLimpo)) {
-                return res.status(400).json({ erro: 'O nickname deve ter entre 3 e 50 caracteres, sem espaços.' });
+            if (nicknameLimpo.length > 80) {
+                return res.status(400).json({ erro: 'Nickname muito longo.' });
             }
-            if (nicknameLimpo.toLowerCase() !== String(req.usuario.nickname || '').toLowerCase()) {
+            if (nicknameLimpo !== req.usuario.nickname) {
                 campos.push('nickname = $?');
                 valores.push(nicknameLimpo);
                 alteracoes.push('nickname');
@@ -228,22 +227,18 @@ export async function atualizarConta(req, res, next) {
         }
 
         if (!campos.length) {
-            const nenhum = nome_completo === undefined && nome === undefined && nickname === undefined && email === undefined && foto === undefined && nova_senha === undefined;
+            const nenhum = nome === undefined && nickname === undefined && email === undefined && foto === undefined && nova_senha === undefined;
             if (nenhum) return res.status(400).json({ erro: 'Nenhum dado informado para atualização.' });
             return res.json({ mensagem: 'Nenhuma alteração necessária.', usuario: req.usuario });
         }
 
-        // numera os parâmetros: "nome_completo = $?, nickname = $?" -> "nome_completo = $1, nickname = $2"
+        // numera os parâmetros: "nome = $?, nickname = $?" -> "nome = $1, nickname = $2"
         let n = 0;
         const sets = campos.map(c => c.replace('$?', `$${++n}`)).join(', ');
         try {
             await db.query(`UPDATE usuario SET ${sets} WHERE id = $${n + 1}`, [...valores, id]);
         } catch (err) {
-            if (duplicado(err)) {
-                const msg = String(err?.sqlMessage || err?.message || '').toLowerCase();
-                if (msg.includes('nickname')) return res.status(409).json({ erro: 'Este nickname já está em uso.' });
-                return res.status(409).json({ erro: 'Este endereço de e-mail já está em uso.' });
-            }
+            if (duplicado(err)) return res.status(400).json({ erro: mensagemDuplicado(err, 'Este endereço de e-mail já está em uso.') });
             throw err;
         }
 

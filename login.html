@@ -228,8 +228,8 @@
             <h3 class="fw-normal mb-3 pb-3 login-titulo" style="letter-spacing: 1px;">Log in</h3>
 
             <div data-mdb-input-init class="form-outline mb-4">
-              <label class="form-label" for="login-usuario">E-mail ou Usuário</label>
-              <input type="text" id="login-usuario" name="usuario" class="form-control form-control-lg" placeholder="Digite seu e-mail ou usuário" required autocomplete="username" />
+              <label class="form-label" for="login-usuario">E-mail ou Nickname</label>
+              <input type="text" id="login-usuario" name="usuario" class="form-control form-control-lg" placeholder="Digite seu e-mail ou nickname" required autocomplete="username" />
             </div>
 
             <div data-mdb-input-init class="form-outline mb-2">
@@ -300,7 +300,7 @@
         const senhaVal = inputSenha.value;
 
         if (!usuarioVal || !senhaVal) {
-            erroLogin.textContent = 'Preencha usuário e senha.';
+            erroLogin.textContent = 'Preencha e-mail ou nickname e senha.';
             return;
         }
 

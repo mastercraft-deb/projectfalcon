@@ -178,7 +178,7 @@ try {
     if (!profId) {
         const hash = await bcrypt.hash(crypto.randomUUID(), 12);
         const r = await client.query(
-            `INSERT INTO usuario (nome_completo, nickname, e_mail, senha) VALUES ('Equipe Galea', 'equipegalea', $1, $2) RETURNING id`,
+            `INSERT INTO usuario (nome, nickname, e_mail, senha) VALUES ('Equipe Galea', 'Galea', $1, $2) RETURNING id`,
             [PROFESSOR_EMAIL, hash]);
         profId = r.rows[0].id;
     }
@@ -194,11 +194,19 @@ try {
         await client.query('DELETE FROM forum WHERE id = $1', [ja.rows[0].fk_forum_id]);
     }
 
-    const forum = await client.query('INSERT INTO forum (nome) VALUES ($1) RETURNING id', [`Fórum – ${meta.nome}`]);
+    const nomeForum = `Fórum – ${meta.nome}`;
+    const nomeForumBase = `Fórum – ${meta.nome.split('–')[0].trim()}`;
+    const forumExistente = await client.query(
+        `SELECT f.id FROM forum f LEFT JOIN curso c ON c.fk_forum_id = f.id
+          WHERE c.id IS NULL AND (f.nome = $1 OR f.nome = $2)
+          ORDER BY f.id ASC LIMIT 1`,
+        [nomeForum, nomeForumBase]);
+    const forumId = forumExistente.rows[0]?.id
+        ?? (await client.query('INSERT INTO forum (nome) VALUES ($1) RETURNING id', [nomeForum])).rows[0].id;
     const curso = await client.query(
         `INSERT INTO curso (nome, descricao, carga_horaria, capa_url, slug, nivel, tempo_estimado_min, fk_professor_id, fk_forum_id)
          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id`,
-        [meta.nome, meta.descricao, Math.ceil(meta.tempoMin / 60), meta.capa, slug, meta.nivel, meta.tempoMin, profId, forum.rows[0].id]);
+        [meta.nome, meta.descricao, Math.ceil(meta.tempoMin / 60), meta.capa, slug, meta.nivel, meta.tempoMin, profId, forumId]);
     const cursoId = curso.rows[0].id;
 
     for (const m of plano) {
