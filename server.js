@@ -12,6 +12,7 @@ import professorRoutes from './src/routes/professorRoutes.js';
 import forumRoutes from './src/routes/forumRoutes.js';
 import { errorHandler } from './src/middlewares/errorHandler.js';
 import { testarConexao } from './src/db/connection.js';
+import { PASTA_UPLOADS } from './src/lib/uploads.js';
 
 dotenv.config();
 
@@ -52,7 +53,8 @@ app.use((req, res, next) => {
     next();
 });
 
-// Servir arquivos estáticos do front-end na mesma origem
+// Servir arquivos enviados (uploads) e arquivos estáticos do front-end na mesma origem
+app.use('/uploads', express.static(PASTA_UPLOADS));
 app.use(express.static(__dirname));
 
 // Rota raiz entrega o index.html

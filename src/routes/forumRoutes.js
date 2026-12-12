@@ -7,13 +7,18 @@ import {
     criarResposta,
     apagarTopico,
     apagarResposta,
+    uploadImagemForum,
+    removerUploadPendente,
 } from '../controllers/forumController.js';
 import { exigirLogin, autenticacaoOpcional } from '../middlewares/auth.js';
 import { assincrono } from '../lib/http.js';
+import { middlewareUploadImagem } from '../lib/uploads.js';
 
 const router = Router();
 
 router.get('/', autenticacaoOpcional, assincrono(listarForuns));
+router.post('/upload/imagem', exigirLogin, middlewareUploadImagem, assincrono(uploadImagemForum));
+router.delete('/upload/imagem', exigirLogin, assincrono(removerUploadPendente));
 router.get('/topicos/:topicoId', autenticacaoOpcional, assincrono(obterTopico));
 router.post('/topicos/:topicoId/respostas', exigirLogin, assincrono(criarResposta));
 router.delete('/topicos/:topicoId', exigirLogin, assincrono(apagarTopico));
